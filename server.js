@@ -340,5 +340,24 @@ app.get('/admin/export.csv', (req, res) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
-if (require.main === module) app.listen(cfg.port, () => console.log(`Warner Parks 100 on ${cfg.baseUrl}`));
+// Make sure Strava is set to notify us about new activities (one subscription per app).
+async function ensureStravaWebhook() {
+  if (!cfg.stravaClientId) return;
+  const callback = `${cfg.baseUrl}/strava/webhook`;
+  const auth = `client_id=${cfg.stravaClientId}&client_secret=${encodeURIComponent(cfg.stravaClientSecret)}`;
+  try {
+    const list = await (await fetch(`${cfg.stravaApi}/api/v3/push_subscriptions?${auth}`)).json();
+    const existing = Array.isArray(list) ? list[0] : null;
+    if (existing && existing.callback_url === callback) return console.log('[strava] webhook already set');
+    if (existing) await fetch(`${cfg.stravaApi}/api/v3/push_subscriptions/${existing.id}?${auth}`, { method: 'DELETE' });
+    const r = await fetch(`${cfg.stravaApi}/api/v3/push_subscriptions`, { method: 'POST',
+      body: new URLSearchParams({ client_id: cfg.stravaClientId, client_secret: cfg.stravaClientSecret, callback_url: callback, verify_token: cfg.stravaVerifyToken }) });
+    console.log('[strava] webhook subscribe:', r.status, await r.text());
+  } catch (e) { console.error('[strava] webhook setup failed', e.message); }
+}
+
+if (require.main === module) app.listen(cfg.port, () => {
+  console.log(`Warner Parks 100 on ${cfg.baseUrl}`);
+  if (cfg.baseUrl.startsWith('https://')) setTimeout(ensureStravaWebhook, 5000);
+});
 module.exports = { app, db, cfg };
