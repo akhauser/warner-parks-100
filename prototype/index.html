@@ -124,7 +124,7 @@ tr.detail td { padding: 4px 0 22px; }
 .routemap.svg svg { width: 100%; max-height: 420px; }
 .cap { margin: 10px 0 0; }
 .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1f7a3a; }
-.key.out { border-top: 3px dashed #8c8c86; }
+.key.out { border-top: 3px dashed #4a4a46; }
 @media (max-width: 600px) { .routemap { height: 280px; } }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
 
@@ -404,10 +404,12 @@ tr.detail td { padding: 4px 0 22px; }
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
       { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#8c8c86', weight: 3, opacity: .9, dashArray: '4 6' }).addTo(map); };
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#4a4a46', weight: 4, opacity: .85, dashArray: '6 7' }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
-    map.fitBounds(L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08));
+    const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08);
+    map.fitBounds(bounds);
+    setTimeout(() => { map.invalidateSize(); map.fitBounds(bounds); }, 60); // after the panel has its final size
   }
 
   // ---- views ----

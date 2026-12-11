@@ -77,10 +77,12 @@
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
       { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#8c8c86', weight: 3, opacity: .9, dashArray: '4 6' }).addTo(map); };
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#4a4a46', weight: 4, opacity: .85, dashArray: '6 7' }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
-    map.fitBounds(L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08));
+    const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08);
+    map.fitBounds(bounds);
+    setTimeout(() => { map.invalidateSize(); map.fitBounds(bounds); }, 60); // after the panel has its final size
   }
 
   // ---- views ----

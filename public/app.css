@@ -115,6 +115,6 @@ tr.detail td { padding: 4px 0 22px; }
 .routemap.svg svg { width: 100%; max-height: 420px; }
 .cap { margin: 10px 0 0; }
 .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1f7a3a; }
-.key.out { border-top: 3px dashed #8c8c86; }
+.key.out { border-top: 3px dashed #4a4a46; }
 @media (max-width: 600px) { .routemap { height: 280px; } }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
