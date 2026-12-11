@@ -60,18 +60,21 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 CREATE TABLE IF NOT EXISTS login_links (token TEXT PRIMARY KEY, person_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 `);
-// Note: only derived mileage is stored. GPS tracks are never saved.
+// Uploaded files keep a simplified route (shown only to their owner). Strava routes are never stored:
+// they're fetched from Strava when the owner opens the activity.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('entries') WHERE name='route'").get()) db.exec('ALTER TABLE entries ADD COLUMN route TEXT');
 
 const q = {
   personBySession: db.prepare('SELECT * FROM people WHERE session = ?'),
   personByEmail: db.prepare('SELECT * FROM people WHERE email = ?'),
   personByAthlete: db.prepare('SELECT * FROM people WHERE strava_athlete_id = ?'),
   insertPerson: db.prepare('INSERT INTO people (name, email, session, on_leaderboard) VALUES (?, ?, ?, ?)'),
-  upsertEntry: db.prepare(`INSERT INTO entries (person_id, source, source_ref, date, kind, park_miles, total_miles, flagged)
-    VALUES (@person_id, @source, @source_ref, @date, @kind, @park_miles, @total_miles, @flagged)
+  upsertEntry: db.prepare(`INSERT INTO entries (person_id, source, source_ref, date, kind, park_miles, total_miles, flagged, route)
+    VALUES (@person_id, @source, @source_ref, @date, @kind, @park_miles, @total_miles, @flagged, @route)
     ON CONFLICT(person_id, source, source_ref) DO UPDATE SET date=excluded.date, kind=excluded.kind,
-      park_miles=excluded.park_miles, total_miles=excluded.total_miles, flagged=excluded.flagged`),
-  entriesFor: db.prepare('SELECT id, source, date, kind, park_miles, flagged FROM entries WHERE person_id = ? ORDER BY date DESC, id DESC'),
+      park_miles=excluded.park_miles, total_miles=excluded.total_miles, flagged=excluded.flagged, route=excluded.route`),
+  entriesFor: db.prepare(`SELECT id, source, date, kind, park_miles, total_miles, flagged,
+    (source = 'strava' OR route IS NOT NULL) AS has_route FROM entries WHERE person_id = ? ORDER BY date DESC, id DESC`),
   totalFor: db.prepare('SELECT COALESCE(SUM(park_miles),0) AS miles FROM entries WHERE person_id = ?'),
 };
 
@@ -86,7 +89,8 @@ function publicPerson(p) {
     name: p.name, email: p.email, onLeaderboard: !!p.on_leaderboard,
     strava: !!p.strava_athlete_id, stravaAvailable: !!cfg.stravaClientId,
     miles: round1(miles), goal: cfg.goalMiles,
-    entries: q.entriesFor.all(p.id).map((e) => ({ ...e, park_miles: round1(e.park_miles), flagged: !!e.flagged })),
+    entries: q.entriesFor.all(p.id).map((e) => ({ ...e, park_miles: round1(e.park_miles),
+      total_miles: e.total_miles == null ? null : round1(e.total_miles), flagged: !!e.flagged, has_route: !!e.has_route })),
   };
 }
 
@@ -178,7 +182,8 @@ app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
     const dupe = db.prepare("SELECT 1 FROM entries WHERE person_id=? AND source IN ('upload','strava') AND (source_ref=? OR source_ref=?)").get(req.person.id, startKey, hash);
     if (dupe) return res.status(409).json({ error: 'That activity is already counted.' });
     q.upsertEntry.run({ person_id: req.person.id, source: 'upload', source_ref: startKey, date, kind,
-      park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0 });
+      park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0,
+      route: JSON.stringify(simplifyRoute(track, r.inPark)) });
     res.json({ added: round1(r.parkMiles), total: round1(r.totalMiles), me: publicPerson(req.person) });
   } catch (e) { console.error(e); res.status(400).json({ error: 'That file couldn’t be read.' }); }
 });
@@ -200,9 +205,49 @@ app.post('/api/manual', requireMe, (req, res) => {
   if (!(miles > 0 && miles <= 50)) return res.status(400).json({ error: 'Enter between 0.1 and 50 miles.' });
   if (!uploadDateOk(date)) return res.status(400).json({ error: `Pick a date from ${cfg.start} to ${cfg.end}.` });
   q.upsertEntry.run({ person_id: req.person.id, source: 'manual', source_ref: crypto.randomUUID(), date, kind,
-    park_miles: miles, total_miles: null, flagged: 0 });
+    park_miles: miles, total_miles: null, flagged: 0, route: null });
   res.json({ added: round1(miles), me: publicPerson(req.person) });
 });
+
+// Route for one of your own activities: [[lat, lng, inPark(0/1)], ...]
+app.get('/api/entries/:id/route', requireMe, async (req, res) => {
+  const e = db.prepare('SELECT * FROM entries WHERE id = ? AND person_id = ?').get(+req.params.id, req.person.id);
+  if (!e) return res.status(404).json({ error: 'Not found.' });
+  try {
+    if (e.route) return res.json({ route: JSON.parse(e.route), parkMiles: round1(e.park_miles), totalMiles: round1(e.total_miles) });
+    if (e.source === 'strava' && req.person.strava_athlete_id) {
+      const a = await strava(req.person, `/activities/${e.source_ref}`);
+      const st = a && await strava(req.person, `/activities/${e.source_ref}/streams?keys=latlng&key_by_type=true`);
+      if (!st || !st.latlng) return res.status(404).json({ error: 'Strava has no GPS route for this activity.' });
+      const track = st.latlng.data.map(([lat, lng]) => ({ lat, lng }));
+      const r = measure(track, PARKS);
+      return res.json({ route: simplifyRoute(track, r.inPark), parkMiles: round1(e.park_miles), totalMiles: round1(e.total_miles), name: a.name });
+    }
+    res.status(404).json({ error: 'No route saved for this one.' });
+  } catch (x) { console.error(x); res.status(502).json({ error: 'Couldn’t load the route right now.' }); }
+});
+
+// Douglas-Peucker to ~5 m, keeping every point where the in-park flag changes.
+function simplifyRoute(track, inPark, tolM = 5) {
+  const n = track.length; if (n < 3) return track.map((p, i) => [+p.lat.toFixed(5), +p.lng.toFixed(5), inPark[i] ? 1 : 0]);
+  const k = Math.cos((track[0].lat * Math.PI) / 180) * 111320;
+  const X = track.map((p) => p.lng * k), Y = track.map((p) => p.lat * 110540);
+  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+  for (let i = 1; i < n; i++) if (inPark[i] !== inPark[i - 1]) keep[i - 1] = keep[i] = 1;
+  const stack = [[0, n - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); if (b - a < 2) continue;
+    const dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy);
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = L < 1e-6 ? Math.hypot(X[i] - X[a], Y[i] - Y[a]) : Math.abs(dy * X[i] - dx * Y[i] + X[b] * Y[a] - Y[b] * X[a]) / L;
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > tolM) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push([+track[i].lat.toFixed(5), +track[i].lng.toFixed(5), inPark[i] ? 1 : 0]);
+  return out;
+}
 
 app.delete('/api/entries/:id', requireMe, (req, res) => {
   db.prepare("DELETE FROM entries WHERE id = ? AND person_id = ? AND source != 'strava'").run(+req.params.id, req.person.id);
@@ -334,7 +379,7 @@ async function importActivity(p, activityId, summary) {
   const r = measure(track, PARKS);
   if (r.parkMiles < 0.05) return removeActivity(p, activityId);
   q.upsertEntry.run({ person_id: p.id, source: 'strava', source_ref: String(activityId), date, kind,
-    park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0 });
+    park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0, route: null });
   // If the same activity was uploaded as a file, drop the upload so it isn't double counted.
   if (t0) db.prepare("DELETE FROM entries WHERE person_id=? AND source='upload' AND source_ref=?").run(p.id, `t${t0}`);
 }

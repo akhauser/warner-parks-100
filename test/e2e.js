@@ -28,6 +28,7 @@ const mock = http.createServer((req, res) => {
       { id: 2, sport_type: 'VirtualRide', start_date: '2027-02-02T15:00:00Z', start_date_local: '2027-02-02T09:00:00Z' }] : []);
     if (u.pathname === '/api/v3/activities/1/streams' || u.pathname === '/api/v3/activities/3/streams')
       return send({ latlng: { data: stravaTrack.map((p) => [p.lat, p.lng]) }, time: { data: stravaTrack.map((_, i) => i * 10) } });
+    if (u.pathname === '/api/v3/activities/1') return send({ id: 1, name: 'Morning Run', sport_type: 'Run', start_date: '2027-02-01T15:00:00Z', start_date_local: '2027-02-01T09:00:00Z' });
     if (u.pathname === '/api/v3/activities/3') return send({ id: 3, sport_type: 'Ride', start_date: '2027-02-05T15:00:00Z', start_date_local: '2027-02-05T09:00:00Z' });
     send({ message: 'not found' }, 404);
   });
@@ -83,6 +84,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await req('GET', '/api/me'); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 2, 'webhook activity added');
   await req('POST', '/strava/webhook', { object_type: 'activity', aspect_type: 'delete', object_id: 3, owner_id: 777 }); await sleep(100);
   r = await req('GET', '/api/me'); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 1, 'webhook delete');
+
+  // routes: upload has a stored route, strava route is fetched live
+  const ents = (await req('GET', '/api/me')).json.entries;
+  const up = ents.find((e) => e.source === 'upload'), sv = ents.find((e) => e.source === 'strava'), mn = ents.find((e) => e.source === 'manual');
+  assert(up.has_route && sv.has_route && !mn.has_route);
+  r = await req('GET', `/api/entries/${up.id}/route`);
+  assert(r.json.route.length > 3 && r.json.route.some((p) => p[2] === 1) && r.json.route.some((p) => p[2] === 0), 'upload route has in and out parts');
+  console.log('upload route: %d points (from 122), %s of %s mi', r.json.route.length, r.json.parkMiles, r.json.totalMiles);
+  r = await req('GET', `/api/entries/${sv.id}/route`); assert.strictEqual(r.json.name, 'Morning Run'); assert(r.json.route.length > 3);
+  r = await req('GET', `/api/entries/${mn.id}/route`); assert.strictEqual(r.status, 404);
 
   // community + leaderboard hides strava miles by default
   r = await req('GET', '/api/community');

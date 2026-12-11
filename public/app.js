@@ -24,6 +24,7 @@
     upload: (file, kind) => { const f = new FormData(); f.append('file', file); f.append('kind', kind); return call('POST', '/api/upload', f); },
     manual: (b) => call('POST', '/api/manual', b),
     remove: (id) => call('DELETE', '/api/entries/' + id),
+    route: (id) => call('GET', '/api/entries/' + id + '/route'),
     stravaConnect: () => { location.href = '/strava/connect'; },
     stravaDisconnect: () => call('POST', '/api/strava/disconnect'),
   };
@@ -53,6 +54,33 @@
       flush();
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Warner Parks">${out}</svg>`;
+  }
+
+  // ---- route map (Leaflet + OpenStreetMap on the live site; plain outline if that can't load) ----
+  let leafletReady;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(true);
+    return (leafletReady ||= new Promise((res) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet';
+      css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      js.onload = () => res(!!window.L); js.onerror = () => res(false); document.head.appendChild(js);
+      setTimeout(() => res(!!window.L), 6000);
+    }));
+  }
+  async function drawRoute(el, route) {
+    const track = route.map(([lat, lng]) => ({ lat, lng })), inPark = route.map((p) => !!p[2]);
+    if (!(await loadLeaflet())) { el.innerHTML = parkSvg({ track, inPark }); el.classList.add('svg'); return; }
+    const map = L.map(el, { scrollWheelZoom: false, attributionControl: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
+    const P = window.WARNER_PARKS;
+    for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
+      { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
+    let seg = [], cur = null;
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#8c8c86', weight: 3, opacity: .9, dashArray: '4 6' }).addTo(map); };
+    route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
+    flush();
+    map.fitBounds(L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08));
   }
 
   // ---- views ----
@@ -87,7 +115,7 @@
           <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>
           <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
         <details><summary>No tracker?</summary><p>Log your miles by hand. We trust you.</p></details>
-        <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. GPS tracks are measured and then thrown away; they’re never stored or shown to anyone.</p></details>
+        <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. Routes are only ever shown to you: for uploaded files we keep a simplified copy of the route, and Strava routes are loaded from Strava when you open them and never stored. Nobody else sees where you went.</p></details>
         <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
     },
 
@@ -133,10 +161,10 @@
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
         ${p.stravaAvailable || p.strava ? '<p class="small muted" style="margin-top:8px;font-size:12px">Powered by Strava</p>' : ''}
-        <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table>${p.entries.map((e) => `<tr>
+        <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table class="outings">${p.entries.map((e) => `<tr ${e.has_route ? `class="open" data-route="${e.id}" tabindex="0"` : ''}>
           <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
           <td>${e.kind[0].toUpperCase() + e.kind.slice(1)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
-          <td class="num">${fmt(e.park_miles, 1)} mi</td>
+          <td class="num">${fmt(e.park_miles, 1)} mi${e.has_route ? '<span class="chev">›</span>' : ''}</td>
           <td class="num" style="width:3em">${e.source !== 'strava' ? `<button class="link small" data-del="${e.id}" aria-label="Remove">✕</button>` : ''}</td></tr>`).join('')}</table>`
           : '<p class="muted">Nothing yet. Your first trip to the parks will show up here.</p>'}</div>
         <div class="panel small muted"><label class="check small"><input type="checkbox" id="lb" ${p.onLeaderboard ? 'checked' : ''}> Show me on the leaderboard</label>
@@ -146,7 +174,24 @@
       $('#sd') && ($('#sd').onclick = async () => { person = await API.stravaDisconnect(); views['me'](); });
       $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
       $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
-      main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { person = await API.remove(+b.dataset.del); views['me'](); }));
+      main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (ev) => { ev.stopPropagation(); person = await API.remove(+b.dataset.del); views['me'](); }));
+      main.querySelectorAll('tr[data-route]').forEach((tr) => {
+        const toggle = async () => {
+          const next = tr.nextElementSibling;
+          if (next && next.classList.contains('detail')) { next.remove(); tr.classList.remove('shown'); return; }
+          tr.classList.add('shown');
+          const d = document.createElement('tr'); d.className = 'detail';
+          d.innerHTML = '<td colspan="4"><div class="routemap"><p class="muted small" style="padding:16px">Loading route…</p></div><p class="small muted cap"></p></td>';
+          tr.after(d);
+          try {
+            const r = await API.route(+tr.dataset.route);
+            const box = d.querySelector('.routemap'); box.innerHTML = '';
+            await drawRoute(box, r.route);
+            d.querySelector('.cap').innerHTML = `${r.name ? esc(r.name) + ' · ' : ''}<b>${fmt(r.parkMiles, 1)}</b> of ${fmt(r.totalMiles, 1)} miles counted. <span class="key in"></span> in the parks <span class="key out"></span> outside`;
+          } catch (x) { d.querySelector('.routemap').innerHTML = `<p class="muted small" style="padding:16px">${esc(x.message)}</p>`; }
+        };
+        tr.onclick = toggle; tr.onkeydown = (ev) => { if (ev.key === 'Enter') toggle(); };
+      });
     },
 
     async 'add'() {
