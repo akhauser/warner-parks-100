@@ -29,6 +29,7 @@ Any host that runs Node with a persistent disk works. Render is the simplest:
 | `ADMIN_KEY` | Any random string. CSV of everyone: `/admin/export.csv?key=...` |
 | `LEADERBOARD_INCLUDES_STRAVA` | Leave `false` until Strava approves showing synced miles on the leaderboard |
 | `CHALLENGE_START`, `CHALLENGE_END`, `GOAL_MILES` | Defaults: 2027-01-01, 2027-12-31, 100 |
+| `TEST_ANY_DATE` | Testing only. `true` lets uploads and hand-logged miles from any date count. Remove before launch |
 
 ## Strava setup
 

@@ -24,6 +24,8 @@ const cfg = {
   // Keep this false until Strava confirms the opt-in leaderboard is allowed.
   leaderboardIncludesStrava: process.env.LEADERBOARD_INCLUDES_STRAVA === 'true',
   adminKey: process.env.ADMIN_KEY,
+  // Testing only: let uploads and hand-logged miles from any date count. Strava sync still uses the challenge dates.
+  testAnyDate: process.env.TEST_ANY_DATE === 'true',
   resendKey: process.env.RESEND_API_KEY,
   mailFrom: process.env.MAIL_FROM || 'Warner Parks 100 <hello@warnerparks100.org>',
   stravaApi: process.env.STRAVA_API_BASE || 'https://www.strava.com',
@@ -76,6 +78,7 @@ const q = {
 const kinds = ['walk', 'run', 'ride', 'hike', 'horse', 'other'];
 const round1 = (n) => Math.round(n * 10) / 10;
 const inWindow = (d) => d >= cfg.start && d <= cfg.end;
+const uploadDateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && (cfg.testAnyDate || inWindow(d));
 
 function publicPerson(p) {
   const miles = q.totalFor.get(p.id).miles;
@@ -168,7 +171,7 @@ app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
     const track = name.endsWith('.fit') ? await parseFit(req.file.buffer) : parseGpx(req.file.buffer.toString('utf8'));
     if (track.length < 2) return res.status(400).json({ error: 'We couldn’t find a GPS track in that file.' });
     const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : String(req.body.date || '').slice(0, 10);
-    if (!inWindow(date)) return res.status(400).json({ error: `Only activities from ${cfg.start} to ${cfg.end} count.` });
+    if (!uploadDateOk(date)) return res.status(400).json({ error: `Only activities from ${cfg.start} to ${cfg.end} count.` });
     const r = measure(track, PARKS);
     const hash = crypto.createHash('sha1').update(req.file.buffer).digest('hex');
     const startKey = track[0].t ? `t${track[0].t}` : hash; // same activity exported twice still dedupes
@@ -195,7 +198,7 @@ app.post('/api/manual', requireMe, (req, res) => {
   const miles = +req.body.miles, date = String(req.body.date || '').slice(0, 10);
   const kind = kinds.includes(req.body.kind) ? req.body.kind : 'walk';
   if (!(miles > 0 && miles <= 50)) return res.status(400).json({ error: 'Enter between 0.1 and 50 miles.' });
-  if (!inWindow(date)) return res.status(400).json({ error: `Pick a date from ${cfg.start} to ${cfg.end}.` });
+  if (!uploadDateOk(date)) return res.status(400).json({ error: `Pick a date from ${cfg.start} to ${cfg.end}.` });
   q.upsertEntry.run({ person_id: req.person.id, source: 'manual', source_ref: crypto.randomUUID(), date, kind,
     park_miles: miles, total_miles: null, flagged: 0 });
   res.json({ added: round1(miles), me: publicPerson(req.person) });
