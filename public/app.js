@@ -60,7 +60,7 @@
     async ''() {
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
-          <h1>100 miles in the Warner Parks.</h1>
+          <h1>100 Miles For 100 Years of Warner Parks</h1>
           <p class="lede">Walk, run, ride or hike 100 miles inside Percy and Edwin Warner Parks during 2027. Every mile in the parks counts.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
