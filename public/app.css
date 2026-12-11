@@ -36,7 +36,7 @@ header.top { display: flex; justify-content: space-between; align-items: baselin
 nav a { margin-left: 22px; font-size: 14px; color: var(--muted); text-decoration: none; }
 nav a:hover, nav a.on { color: var(--ink); }
 
-main { min-height: calc(100vh - 170px); padding: 72px 0 64px; }
+main { min-height: calc(100vh - 80px); padding: 72px 0 64px; }
 h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -.015em; margin: 0 0 22px; }
 h2 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 18px; }
 p.lede { font-size: 18px; max-width: 30em; margin: 0 0 32px; color: var(--muted); }

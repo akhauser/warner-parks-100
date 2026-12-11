@@ -270,11 +270,42 @@ async function accessToken(p) {
   return tok.access_token;
 }
 
-async function strava(p, pathname) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function strava(p, pathname, tries = 0) {
   const r = await fetch(cfg.stravaApi + '/api/v3' + pathname, { headers: { Authorization: `Bearer ${await accessToken(p)}` } });
   if (r.status === 404) return null;
+  // Rate limited: Strava's window is 15 minutes, so wait for the next one and carry on.
+  if (r.status === 429 && tries < 8) {
+    const now = new Date(), wait = (15 - (now.getMinutes() % 15)) * 60e3 - now.getSeconds() * 1000 + 5000;
+    console.log(`[strava] rate limited; resuming in ${Math.round(wait / 1000)}s`);
+    await sleep(wait);
+    return strava(p, pathname, tries + 1);
+  }
   if (!r.ok) throw new Error(`strava ${pathname} ${r.status}`);
   return r.json();
+}
+
+// Strava's encoded polyline -> [[lat,lng],...]. Used to skip activities that never came near the parks.
+function decodePolyline(str) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = res & 1 ? ~(res >> 1) : res >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+const PARK_BOX = (() => { let a = 90, b = -90, c = 180, d = -180;
+  for (const k in PARKS) for (const poly of PARKS[k]) for (const ring of poly) for (const [x, y] of ring) { a = Math.min(a, y); b = Math.max(b, y); c = Math.min(c, x); d = Math.max(d, x); }
+  return { minLat: a - 0.003, maxLat: b + 0.003, minLng: c - 0.003, maxLng: d + 0.003 }; })();
+function nearParks(activity) {
+  const line = activity.map && (activity.map.summary_polyline || activity.map.polyline);
+  if (!line) return true; // no map preview: check the full GPS stream to be safe
+  return decodePolyline(line).some(([la, lo]) => la >= PARK_BOX.minLat && la <= PARK_BOX.maxLat && lo >= PARK_BOX.minLng && lo <= PARK_BOX.maxLng);
 }
 
 // Pull every activity since the challenge start.
@@ -295,7 +326,7 @@ async function importActivity(p, activityId, summary) {
   const type = a.sport_type || a.type;
   const kind = STRAVA_TYPES[type] === undefined ? 'other' : STRAVA_TYPES[type];
   const date = String(a.start_date_local || a.start_date).slice(0, 10);
-  if (!kind || a.manual || a.trainer || !inWindow(date)) return removeActivity(p, activityId);
+  if (!kind || a.manual || a.trainer || !inWindow(date) || !nearParks(a)) return removeActivity(p, activityId);
   const streams = await strava(p, `/activities/${activityId}/streams?keys=latlng,time&key_by_type=true`);
   if (!streams || !streams.latlng) return removeActivity(p, activityId);
   const t0 = Date.parse(a.start_date);

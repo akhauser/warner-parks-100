@@ -45,7 +45,7 @@ header.top { display: flex; justify-content: space-between; align-items: baselin
 nav a { margin-left: 22px; font-size: 14px; color: var(--muted); text-decoration: none; }
 nav a:hover, nav a.on { color: var(--ink); }
 
-main { min-height: calc(100vh - 170px); padding: 72px 0 64px; }
+main { min-height: calc(100vh - 80px); padding: 72px 0 64px; }
 h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -.015em; margin: 0 0 22px; }
 h2 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 18px; }
 p.lede { font-size: 18px; max-width: 30em; margin: 0 0 32px; color: var(--muted); }
@@ -118,7 +118,6 @@ footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 13p
 <body>
 <div class="wrap"><header class="top"><a class="mark" href="#/"><b>Warner Parks</b> 100</a><nav></nav></header></div>
 <main></main>
-<div class="wrap"><footer><span>A Young Friends of Warner Parks challenge · 2027</span><span>Activity sync powered by Strava</span></footer></div>
 <script>
 // Warner Parks boundary (Percy Warner Park + Edwin Warner Park).
 // Source: Metro Nashville Parks, "Park_Boundary_View" open data layer (ArcGIS), pulled Dec 2026,
@@ -438,6 +437,7 @@ footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 13p
         <div class="actions"><a class="btn" href="#add">Add miles</a>
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
+        ${p.stravaAvailable || p.strava ? '<p class="small muted" style="margin-top:8px;font-size:12px">Powered by Strava</p>' : ''}
         <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table>${p.entries.map((e) => `<tr>
           <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
           <td>${e.kind[0].toUpperCase() + e.kind.slice(1)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
