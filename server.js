@@ -17,7 +17,7 @@ const cfg = {
   goalMiles: +process.env.GOAL_MILES || 100,
   start: process.env.CHALLENGE_START || '2027-01-01',
   end: process.env.CHALLENGE_END || '2027-12-31',
-  stravaClientId: process.env.STRAVA_CLIENT_ID,
+  stravaClientId: process.env.STRAVA_CLIENT_SECRET ? process.env.STRAVA_CLIENT_ID : undefined, // Strava is on only when both are set
   stravaClientSecret: process.env.STRAVA_CLIENT_SECRET,
   stravaVerifyToken: process.env.STRAVA_VERIFY_TOKEN || 'wp100-verify',
   // Strava's API agreement limits showing one athlete's Strava data to other people.
