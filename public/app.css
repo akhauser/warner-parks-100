@@ -102,4 +102,7 @@ summary { cursor: pointer; font-weight: 500; }
 details p { margin: 8px 0 4px; color: var(--muted); font-size: 15px; }
 
 footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.fwp { display: inline-block; margin-top: 56px; }
+.fwp img { height: 40px; width: auto; display: block; }
+body.home .fwp img { filter: brightness(0) invert(1); opacity: .9; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }

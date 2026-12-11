@@ -52,7 +52,7 @@
       });
       flush();
     }
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Percy and Edwin Warner Parks">${out}</svg>`;
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Warner Parks">${out}</svg>`;
   }
 
   // ---- views ----
@@ -61,13 +61,14 @@
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
           <h1>100 Miles For 100 Years of Warner Parks</h1>
-          <p class="lede">Walk, run, ride or hike 100 miles inside Percy and Edwin Warner Parks during 2027. Every mile in the parks counts.</p>
+          <p class="lede">Walk, run, ride or hike 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
         <div class="map">${parkSvg({ stroke: '#a9c7a2', width: 1.2 })}</div>
       </div>
-      <div class="stats" id="stats"></div></div>`;
+      <div class="stats" id="stats"></div>
+      <a class="fwp" href="https://warnerparks.org" target="_blank" rel="noopener"><img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.parentNode.remove()"></a></div>`;
       const c = await API.community().catch(() => null);
       if (c) $('#stats').innerHTML = `<div><b>${fmt(c.people)}</b>people in</div><div><b>${fmt(c.miles)}</b>miles in the parks</div><div><b>${fmt(c.finishers)}</b>finished</div>`;
     },
@@ -80,7 +81,7 @@
           <li>Connect Strava and your miles add themselves, or upload a GPS file, or just log your miles.</li>
           <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
         </ol>
-        <details><summary>Which miles count?</summary><p>Anything inside Percy Warner or Edwin Warner Park: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
+        <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
         <details><summary>Getting a GPS file out of your watch or app</summary>
           <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
           <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>

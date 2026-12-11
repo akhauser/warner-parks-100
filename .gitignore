@@ -2,3 +2,4 @@ node_modules/
 *.sqlite*
 test/test.sqlite*
 .env
+public/fwp-logo.webp

@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test/e2e.js",
-    "prototype": "node build-prototype.js"
+    "prototype": "node build-prototype.js",
+    "postinstall": "node scripts/fetch-logo.js"
   },
   "keywords": [],
   "author": "",
