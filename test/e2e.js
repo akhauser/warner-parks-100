@@ -1,0 +1,100 @@
+// End-to-end test with a fake Strava API. Run: node test/e2e.js
+const http = require('http');
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+// A loop inside Percy Warner, then out onto city streets and back.
+function track(t0) {
+  const pts = [];
+  const add = (lat, lng) => pts.push({ lat, lng, t: t0 + pts.length * 10000 });
+  for (let i = 0; i <= 60; i++) add(36.060 + i * 0.0002, -86.885);     // ~0.83 mi north, inside
+  for (let i = 0; i <= 60; i++) add(36.072, -86.885 + i * 0.0006);     // east, exits park around -86.871
+  return pts;
+}
+const gpx = (pts) => `<?xml version="1.0"?><gpx><trk><trkseg>${pts.map((p) => `<trkpt lat="${p.lat}" lon="${p.lng}"><time>${new Date(p.t).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+
+const T0 = Date.parse('2027-03-04T14:00:00Z');
+const stravaTrack = track(Date.parse('2027-02-01T15:00:00Z'));
+let deauthed = false;
+const mock = http.createServer((req, res) => {
+  const send = (o, s = 200) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/oauth/token') return send({ access_token: 'A', refresh_token: 'R', expires_at: Date.now() / 1000 + 3600, athlete: { id: 777 } });
+    if (u.pathname === '/oauth/deauthorize') { deauthed = true; return send({}); }
+    if (u.pathname === '/api/v3/athlete/activities') return send(u.searchParams.get('page') === '1' ? [
+      { id: 1, sport_type: 'Run', start_date: '2027-02-01T15:00:00Z', start_date_local: '2027-02-01T09:00:00Z' },
+      { id: 2, sport_type: 'VirtualRide', start_date: '2027-02-02T15:00:00Z', start_date_local: '2027-02-02T09:00:00Z' }] : []);
+    if (u.pathname === '/api/v3/activities/1/streams' || u.pathname === '/api/v3/activities/3/streams')
+      return send({ latlng: { data: stravaTrack.map((p) => [p.lat, p.lng]) }, time: { data: stravaTrack.map((_, i) => i * 10) } });
+    if (u.pathname === '/api/v3/activities/3') return send({ id: 3, sport_type: 'Ride', start_date: '2027-02-05T15:00:00Z', start_date_local: '2027-02-05T09:00:00Z' });
+    send({ message: 'not found' }, 404);
+  });
+}).listen(4001);
+
+process.env.DB_PATH = path.join(__dirname, 'test.sqlite');
+for (const f of ['', '-wal', '-shm']) try { fs.unlinkSync(process.env.DB_PATH + f); } catch {}
+Object.assign(process.env, { STRAVA_CLIENT_ID: '1', STRAVA_CLIENT_SECRET: 's', STRAVA_API_BASE: 'http://localhost:4001', ADMIN_KEY: 'k', PORT: '3999', BASE_URL: 'http://localhost:3999' });
+const { app } = require('../server');
+const { measure } = require('../shared/parkmiles');
+const PARKS = require('../shared/boundary');
+const srv = app.listen(3999);
+const B = 'http://localhost:3999';
+let cookie = '';
+const req = async (m, p, body, extra = {}) => {
+  const r = await fetch(B + p, { method: m, redirect: 'manual', headers: { cookie, ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) }, body: body instanceof FormData ? body : body && JSON.stringify(body), ...extra });
+  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  return { status: r.status, loc: r.headers.get('location'), json: (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.text() };
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  // geometry sanity
+  const m = measure(track(T0), PARKS);
+  console.log('synthetic track: total %s mi, in park %s mi, max %s mph', m.totalMiles.toFixed(2), m.parkMiles.toFixed(2), m.maxMph.toFixed(1));
+  assert(m.parkMiles > 0.9 && m.parkMiles < m.totalMiles - 0.5, 'in-park should be a portion of the total');
+  assert.strictEqual(measure([{ lat: 36.16, lng: -86.78 }, { lat: 36.161, lng: -86.78 }], PARKS).parkMiles, 0, 'downtown is not in the park');
+
+  let r = await req('POST', '/api/join', { name: 'Drew H', email: 'drew@example.com' });
+  assert.strictEqual(r.status, 200); assert(cookie);
+  r = await req('POST', '/api/join', { name: 'Dup', email: 'DREW@example.com' }); assert.strictEqual(r.status, 409);
+
+  const fd = () => { const f = new FormData(); f.append('file', new Blob([gpx(track(T0))]), 'run.gpx'); f.append('kind', 'run'); return f; };
+  r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  console.log('upload: added %s of %s mi', r.json.added, r.json.total);
+  r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 409, 'duplicate upload rejected');
+
+  r = await req('POST', '/api/manual', { miles: 3.5, date: '2027-03-10', kind: 'walk' }); assert.strictEqual(r.status, 200);
+  r = await req('POST', '/api/manual', { miles: 3, date: '2026-12-31', kind: 'walk' }); assert.strictEqual(r.status, 400, 'pre-2027 rejected');
+
+  // Strava connect flow
+  r = await req('GET', '/strava/connect'); assert(r.loc.startsWith('http://localhost:4001/oauth/authorize'));
+  const state = new URL(r.loc).searchParams.get('state');
+  r = await req('GET', `/strava/callback?code=abc&scope=read,activity:read_all&state=${state}`); assert.strictEqual(r.loc, '/?strava=connected#me');
+  await sleep(300);
+  r = await req('GET', '/api/me');
+  console.log('after backfill:', r.json.entries.map((e) => `${e.source}:${e.kind}:${e.park_miles}`).join(', '), '| total', r.json.miles);
+  assert(r.json.strava); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 1, 'virtual ride skipped');
+
+  // webhook: validation + new activity + delete
+  r = await req('GET', '/strava/webhook?hub.mode=subscribe&hub.verify_token=wp100-verify&hub.challenge=xyz'); assert.strictEqual(r.json['hub.challenge'], 'xyz');
+  await req('POST', '/strava/webhook', { object_type: 'activity', aspect_type: 'create', object_id: 3, owner_id: 777 }); await sleep(300);
+  r = await req('GET', '/api/me'); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 2, 'webhook activity added');
+  await req('POST', '/strava/webhook', { object_type: 'activity', aspect_type: 'delete', object_id: 3, owner_id: 777 }); await sleep(100);
+  r = await req('GET', '/api/me'); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 1, 'webhook delete');
+
+  // community + leaderboard hides strava miles by default
+  r = await req('GET', '/api/community');
+  console.log('community:', JSON.stringify(r.json));
+  const me = (await req('GET', '/api/me')).json;
+  assert(r.json.leaderboard[0].miles < me.miles, 'leaderboard excludes strava miles');
+
+  // deauthorize via webhook wipes strava data
+  await req('POST', '/strava/webhook', { object_type: 'athlete', aspect_type: 'update', object_id: 777, owner_id: 777, updates: { authorized: 'false' } }); await sleep(100);
+  r = await req('GET', '/api/me'); assert(!r.json.strava); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 0);
+
+  r = await req('GET', '/admin/export.csv?key=k'); console.log(r.json);
+  console.log('\nALL TESTS PASSED');
+  srv.close(); mock.close(); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

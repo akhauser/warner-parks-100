@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warner Parks 100</title>
+<meta name="description" content="Walk, run, ride or hike 100 miles inside Percy and Edwin Warner Parks in 2027.">
+<meta name="claude:search" content="A clickable prototype of the Warner Parks 100 challenge site: sign up, add miles from a GPS file or by hand, connect Strava, and watch progress toward 100 miles. Clean single-column pages with a line drawing of the park outline. Sample data only.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Public+Sans:wght@400;500;600&display=swap');
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fafaf7, #121915);
+  --ink: light-dark(#1b221d, #e6ebe4);
+  --muted: light-dark(#666c64, #9aa398);
+  --line: light-dark(#dfe0d8, #2c3630);
+  --field: light-dark(#fff, #1a231e);
+  --green: light-dark(#2e4b3a, #7fae86);
+  --green-dark: light-dark(#22382b, #9cc4a2);
+  --deep: #1d3527;
+  --strava: #fc5200;
+  --serif: 'Newsreader', Georgia, serif;
+  --sans: 'Public Sans', -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); overflow-x: clip; }
+html:has(body.home) { background: var(--deep); }
+body.home { background: var(--deep); color: #eef1ea; --muted: #a7b8a6; --line: rgba(238,241,234,.18); }
+body.home .btn { background: #eef1ea; color: var(--deep); }
+body.home .btn:hover { background: #fff; }
+body.home .btn.ghost { background: transparent; color: #eef1ea; box-shadow: inset 0 0 0 1px rgba(238,241,234,.4); }
+body.home p.lede { color: #d5ddd3; }
+body.home .stats b { color: #fff; }
+body.home nav a:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+header.top { display: flex; justify-content: space-between; align-items: baseline; padding: 28px 0 0; }
+.mark { font-family: var(--serif); font-size: 19px; text-decoration: none; letter-spacing: .01em; }
+.mark b { font-weight: 500; }
+nav a { margin-left: 22px; font-size: 14px; color: var(--muted); text-decoration: none; }
+nav a:hover, nav a.on { color: var(--ink); }
+
+main { min-height: calc(100vh - 170px); padding: 72px 0 64px; }
+h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -.015em; margin: 0 0 22px; }
+h2 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 18px; }
+p.lede { font-size: 18px; max-width: 30em; margin: 0 0 32px; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+
+.hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
+.hero svg { width: 100%; height: auto; }
+@media (max-width: 720px) { .hero { grid-template-columns: 1fr; gap: 28px; } .hero .map { order: -1; max-width: 260px; } main { padding-top: 40px; } }
+
+.btn { display: inline-block; min-height: 44px; font: 500 15px var(--sans); background: var(--green); color: var(--paper); border: 0; border-radius: 3px;
+  padding: 13px 22px; text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--green-dark); }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.btn.ghost:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.btn.strava { background: var(--strava); }
+.btn.strava:hover { background: #e04900; }
+.btn[disabled] { opacity: .5; cursor: default; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+
+.stats { display: flex; gap: 44px; margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.stats div { font-size: 14px; color: var(--muted); }
+.stats b { display: block; font: 400 32px/1.1 var(--serif); color: var(--ink); }
+
+form.stack { max-width: 400px; display: grid; gap: 18px; }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+input[type=text], input[type=email], input[type=number], input[type=date], select {
+  font: 16px var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 3px; padding: 11px 12px; width: 100%; }
+input:focus, select:focus { outline: 2px solid var(--green); outline-offset: -1px; border-color: transparent; }
+label.check { display: flex; gap: 10px; align-items: center; color: var(--ink); font-size: 15px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.error { color: #9b2c1f; font-size: 14px; min-height: 1em; margin: 0; }
+
+.progress-num { font: 400 clamp(64px, 12vw, 112px)/1 var(--serif); letter-spacing: -.02em; }
+.progress-num span { font-size: .32em; color: var(--muted); letter-spacing: 0; margin-left: 10px; }
+.bar { height: 3px; background: var(--line); margin: 22px 0 32px; max-width: 560px; }
+.bar i { display: block; height: 100%; background: var(--green); transition: width .6s ease; }
+
+.panel { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 22px; }
+.panel h3 { font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+td { padding: 10px 0; border-bottom: 1px solid var(--line); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.rank { width: 2.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
+tr.you td { font-weight: 600; }
+.tag { font-size: 12px; color: var(--muted); margin-left: 8px; }
+
+.drop { border: 1px dashed #b9b19f; border-radius: 3px; padding: 36px 20px; text-align: center; cursor: pointer; background: var(--field); }
+.drop.over, .drop:hover { border-color: var(--green); }
+.drop input { display: none; }
+.tabs { display: flex; gap: 26px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; padding: 0 0 12px; font: 500 15px var(--sans); color: var(--muted); cursor: pointer; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--ink); border-color: var(--ink); }
+.result { margin-top: 24px; font-size: 17px; max-width: 30em; }
+.result svg { width: 100%; max-width: 420px; display: block; margin-bottom: 14px; }
+
+ol.how { padding: 0; margin: 0 0 28px; list-style: none; counter-reset: s; max-width: 34em; }
+ol.how li { counter-increment: s; padding: 14px 0 14px 44px; position: relative; border-bottom: 1px solid var(--line); }
+ol.how li::before { content: counter(s); position: absolute; left: 0; top: 10px; font: 400 26px var(--serif); color: var(--green); }
+details { border-bottom: 1px solid var(--line); padding: 12px 0; max-width: 34em; }
+summary { cursor: pointer; font-weight: 500; }
+details p { margin: 8px 0 4px; color: var(--muted); font-size: 15px; }
+
+footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
+
+</style>
+</head>
+<body>
+<div class="wrap"><header class="top"><a class="mark" href="#/"><b>Warner Parks</b> 100</a><nav></nav></header></div>
+<main></main>
+<div class="wrap"><footer><span>A Young Friends of Warner Parks challenge · 2027</span><span>Activity sync powered by Strava</span></footer></div>
+<script>
+// Warner Parks boundary (Percy Warner Park + Edwin Warner Park).
+// Source: Metro Nashville Parks, "Park_Boundary_View" open data layer (ArcGIS), pulled Dec 2026,
+// simplified to ~8 m tolerance. Coordinates are [lng, lat]. Each park is a MultiPolygon.
+// To update: replace these coordinates with a fresh export; nothing else needs to change.
+(function (root) {
+  const WARNER_PARKS = {"Percy Warner Park":[[[[-86.8715,36.07104],[-86.87132,36.07256],[-86.87002,36.07185],[-86.8708,36.07154],[-86.8715,36.07104]]],[[[-86.86657,36.08328],[-86.86531,36.08289],[-86.86547,36.08244],[-86.86682,36.08257],[-86.86657,36.08328]]],[[[-86.86696,36.08418],[-86.86647,36.08389],[-86.86692,36.0834],[-86.86696,36.08418]]],[[[-86.87175,36.08591],[-86.86883,36.08575],[-86.86718,36.08462],[-86.8671,36.08321],[-86.86682,36.08305],[-86.86716,36.08087],[-86.86801,36.07897],[-86.87138,36.07329],[-86.87147,36.07167],[-86.87166,36.07088],[-86.87212,36.07007],[-86.87225,36.0694],[-86.87217,36.06869],[-86.87163,36.06681],[-86.87165,36.06584],[-86.8733,36.06255],[-86.87521,36.0575],[-86.87618,36.05387],[-86.87643,36.05174],[-86.87675,36.05058],[-86.8893,36.05197],[-86.89329,36.05231],[-86.89858,36.05393],[-86.8999,36.05445],[-86.90046,36.05488],[-86.90086,36.05539],[-86.90145,36.05704],[-86.90245,36.05838],[-86.90316,36.05993],[-86.90449,36.06221],[-86.90271,36.06316],[-86.90125,36.06437],[-86.89709,36.06986],[-86.89415,36.07266],[-86.89134,36.07485],[-86.88681,36.07738],[-86.88537,36.07847],[-86.88456,36.07966],[-86.88388,36.08099],[-86.88183,36.08664],[-86.87175,36.08591]]]],"Edwin Warner Park":[[[[-86.89421,36.04866],[-86.8943,36.04789],[-86.89685,36.0482],[-86.89813,36.04709],[-86.89886,36.04727],[-86.90196,36.04756],[-86.90274,36.0469],[-86.90411,36.04701],[-86.9039,36.04875],[-86.89869,36.05379],[-86.89365,36.05221],[-86.89421,36.04866]]],[[[-86.91797,36.06027],[-86.91817,36.06017],[-86.91808,36.06105],[-86.91776,36.06035],[-86.91797,36.06027]]],[[[-86.91729,36.0619],[-86.91662,36.0619],[-86.91635,36.06079],[-86.9176,36.06041],[-86.91811,36.06137],[-86.91862,36.0618],[-86.91729,36.0619]]],[[[-86.90466,36.06213],[-86.90339,36.05998],[-86.90256,36.05821],[-86.90166,36.05703],[-86.90095,36.05518],[-86.90007,36.05435],[-86.89879,36.05383],[-86.90373,36.04906],[-86.90434,36.0495],[-86.90525,36.04924],[-86.90585,36.04941],[-86.90628,36.04923],[-86.90649,36.04894],[-86.90682,36.04906],[-86.90705,36.04901],[-86.90739,36.04855],[-86.9079,36.04843],[-86.90833,36.04862],[-86.90867,36.0493],[-86.90939,36.04985],[-86.90934,36.05006],[-86.90873,36.05025],[-86.90866,36.05045],[-86.9128,36.05096],[-86.91349,36.05065],[-86.91561,36.05083],[-86.91717,36.05061],[-86.91816,36.05091],[-86.91887,36.05091],[-86.91922,36.05102],[-86.91858,36.05682],[-86.91839,36.05727],[-86.91791,36.05779],[-86.91775,36.05837],[-86.91825,36.05925],[-86.9182,36.05996],[-86.91695,36.06044],[-86.91555,36.06076],[-86.90727,36.06148],[-86.90581,36.06174],[-86.90466,36.06213]]],[[[-86.91731,36.06218],[-86.91891,36.06203],[-86.91915,36.06213],[-86.91705,36.06296],[-86.91675,36.06229],[-86.91731,36.06218]]],[[[-86.9159,36.06088],[-86.91599,36.06086],[-86.91635,36.06192],[-86.90677,36.06281],[-86.90581,36.06298],[-86.90446,36.06336],[-86.90328,36.06385],[-86.90211,36.0645],[-86.90105,36.06528],[-86.90199,36.06426],[-86.90312,36.06339],[-86.90442,36.06268],[-86.90571,36.0622],[-86.90736,36.06185],[-86.91055,36.06157],[-86.91057,36.06142],[-86.91524,36.06108],[-86.91593,36.06098],[-86.9159,36.06088]]],[[[-86.89484,36.08206],[-86.89581,36.07455],[-86.89758,36.07467],[-86.89775,36.07403],[-86.89915,36.07326],[-86.89937,36.07265],[-86.89934,36.07187],[-86.89995,36.07155],[-86.90016,36.07032],[-86.89766,36.06988],[-86.89841,36.069],[-86.89919,36.06934],[-86.89947,36.06903],[-86.89859,36.06865],[-86.89903,36.06805],[-86.89904,36.06817],[-86.90063,36.06826],[-86.90234,36.06798],[-86.89975,36.06708],[-86.90036,36.06631],[-86.90046,36.0664],[-86.90175,36.06518],[-86.90318,36.06428],[-86.90472,36.06365],[-86.90681,36.06317],[-86.90681,36.06308],[-86.91064,36.06275],[-86.91021,36.06593],[-86.91163,36.06601],[-86.91236,36.06549],[-86.91249,36.06503],[-86.91307,36.06454],[-86.9149,36.06439],[-86.91503,36.06491],[-86.91458,36.06583],[-86.91465,36.06639],[-86.91509,36.06687],[-86.91347,36.06784],[-86.91302,36.06841],[-86.91332,36.06871],[-86.91187,36.07041],[-86.90959,36.07054],[-86.90918,36.07031],[-86.90884,36.07236],[-86.91063,36.07769],[-86.90045,36.0803],[-86.89957,36.08061],[-86.89823,36.08124],[-86.89677,36.08215],[-86.89654,36.08195],[-86.89508,36.08322],[-86.89531,36.08337],[-86.89465,36.08395],[-86.89484,36.08206]]]]};
+  if (typeof module !== 'undefined' && module.exports) module.exports = WARNER_PARKS;
+  else root.WARNER_PARKS = WARNER_PARKS;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// In-park mileage: takes a GPS track and returns how much of it falls inside the Warner Parks.
+// Works in the browser and in Node. A track is an array of {lat, lng, t?} (t = ms timestamp, optional).
+(function (root) {
+  const R = 6371008.8; // earth radius, m
+  const M_PER_MI = 1609.344;
+  const EDGE_TOLERANCE_M = 25;   // a point this close to the boundary counts as inside (GPS drift)
+  const MAX_GAP_M = 400;         // a jump longer than this between points is a pause/teleport, not movement
+  const toRad = (d) => (d * Math.PI) / 180;
+
+  function haversine(a, b) {
+    const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+    const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  }
+
+  // Flatten the boundary into a list of rings, each [[lng,lat],...], plus a bounding box for a fast reject.
+  function prepare(parks) {
+    const rings = [];
+    for (const name of Object.keys(parks)) for (const poly of parks[name]) for (const ring of poly) rings.push(ring);
+    let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+    for (const r of rings) for (const [x, y] of r) {
+      if (y < minLat) minLat = y; if (y > maxLat) maxLat = y;
+      if (x < minLng) minLng = x; if (x > maxLng) maxLng = x;
+    }
+    const pad = 0.001; // ~100 m
+    return { rings, box: [minLng - pad, minLat - pad, maxLng + pad, maxLat + pad] };
+  }
+
+  // Even-odd rule across all rings: correct for separate polygons and for holes.
+  function inRings(lng, lat, rings) {
+    let inside = false;
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function nearEdge(lng, lat, rings, tolM) {
+    const kx = Math.cos(toRad(lat)) * 111320, ky = 110540;
+    const px = lng * kx, py = lat * ky;
+    for (const ring of rings) {
+      for (let i = 1; i < ring.length; i++) {
+        const ax = ring[i - 1][0] * kx, ay = ring[i - 1][1] * ky, bx = ring[i][0] * kx, by = ring[i][1] * ky;
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        if (Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) <= tolM) return true;
+      }
+    }
+    return false;
+  }
+
+  function makeChecker(parks) {
+    const { rings, box } = prepare(parks);
+    return function isInside(p) {
+      if (p.lng < box[0] || p.lat < box[1] || p.lng > box[2] || p.lat > box[3]) return false;
+      return inRings(p.lng, p.lat, rings) || nearEdge(p.lng, p.lat, rings, EDGE_TOLERANCE_M);
+    };
+  }
+
+  // Returns { totalMiles, parkMiles, maxMph, inPark: [bool per point] }
+  function measure(track, parks) {
+    const isInside = makeChecker(parks);
+    const inPark = track.map(isInside);
+    let total = 0, park = 0, maxMph = 0;
+    for (let i = 1; i < track.length; i++) {
+      const d = haversine(track[i - 1], track[i]);
+      if (d > MAX_GAP_M) continue;
+      total += d;
+      if (inPark[i - 1] && inPark[i]) {
+        park += d;
+        const a = track[i - 1].t, b = track[i].t;
+        if (a && b && b > a && d > 30) {
+          const mph = (d / M_PER_MI) / ((b - a) / 3600000);
+          if (mph > maxMph) maxMph = mph;
+        }
+      }
+    }
+    return { totalMiles: total / M_PER_MI, parkMiles: park / M_PER_MI, maxMph, inPark };
+  }
+
+  // Speeds above these (sustained between GPS points inside the park) get flagged for review.
+  const MAX_MPH = { walk: 9, hike: 9, run: 16, ride: 40, horse: 25, other: 40 };
+
+  // GPX text -> track. Regex-based so it runs the same in Node and the browser.
+  function parseGpx(text) {
+    const pts = [];
+    const re = /<(?:\w+:)?(?:trkpt|rtept)\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?(?:trkpt|rtept)>|<(?:\w+:)?(?:trkpt|rtept)\b([^>]*)\/>/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const attrs = m[1] || m[3] || '', body = m[2] || '';
+      const lat = /lat\s*=\s*["']([-\d.]+)/.exec(attrs), lon = /lon\s*=\s*["']([-\d.]+)/.exec(attrs);
+      if (!lat || !lon) continue;
+      const tm = /<(?:\w+:)?time>([^<]+)</.exec(body);
+      pts.push({ lat: +lat[1], lng: +lon[1], t: tm ? Date.parse(tm[1]) : undefined });
+    }
+    return pts;
+  }
+
+  const api = { measure, parseGpx, makeChecker, haversine, MAX_MPH, M_PER_MI };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ParkMiles = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// In-browser stand-in for the server, so the board can click through the site with no backend.
+(function () {
+  const goal = 100;
+  const sample = [['Maya R.', 61.2], ['Tom Okafor', 54.8], ['Priya S.', 47.5], ['Jess & Ben', 39.1], ['Luis M.', 33.0], ['Hannah K.', 28.4], ['Sam W.', 21.7]];
+  let person = null, nextId = 1;
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const view = () => person && { ...person, miles: round1(person.entries.reduce((s, e) => s + e.park_miles, 0)),
+    entries: [...person.entries].sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => ({ ...e, park_miles: round1(e.park_miles) })) };
+  const fail = (m) => Promise.reject(new Error(m));
+
+  window.WP100_API = {
+    community: async () => {
+      const mine = person && person.onLeaderboard ? [[person.name, view().miles]] : [];
+      const board = sample.concat(mine.filter((r) => r[1] > 0)).sort((a, b) => b[1] - a[1]).map(([name, miles]) => ({ name, miles }));
+      return { people: 214 + (person ? 1 : 0), miles: 3812 + Math.round(person ? view().miles : 0), finishers: 6, leaderboard: board, goal, leaderboardNote: null };
+    },
+    me: async () => (person ? view() : fail('Please sign in.')),
+    join: async ({ name, email, onLeaderboard }) => {
+      if (!name || !/^\S+@\S+\.\S+$/.test(email || '')) return fail('Name and a valid email, please.');
+      person = { name: name.trim(), email, onLeaderboard, strava: false, stravaAvailable: true, goal, entries: [] };
+      return view();
+    },
+    login: async () => ({ ok: true }),
+    signout: async () => { person = null; return { ok: true }; },
+    settings: async (b) => { Object.assign(person, b); return view(); },
+    upload: async (file, kind) => {
+      if (!/\.gpx$/i.test(file.name)) return fail('The prototype reads .gpx files. The live site also takes .fit.');
+      const track = ParkMiles.parseGpx(await file.text());
+      if (track.length < 2) return fail('We couldn’t find a GPS track in that file.');
+      const r = ParkMiles.measure(track, WARNER_PARKS);
+      const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : '2027-01-01';
+      person.entries.push({ id: nextId++, source: 'upload', date, kind, park_miles: r.parkMiles, flagged: r.maxMph > ParkMiles.MAX_MPH[kind] });
+      return { added: round1(r.parkMiles), total: round1(r.totalMiles), me: view() };
+    },
+    manual: async ({ miles, date, kind }) => {
+      if (!(miles > 0 && miles <= 50)) return fail('Enter between 0.1 and 50 miles.');
+      person.entries.push({ id: nextId++, source: 'manual', date, kind, park_miles: miles, flagged: false });
+      return { added: miles, me: view() };
+    },
+    remove: async (id) => { person.entries = person.entries.filter((e) => e.id !== id); return view(); },
+    stravaConnect: () => {
+      person.strava = true;
+      person.entries.push({ id: nextId++, source: 'strava', date: '2027-01-01', kind: 'walk', park_miles: 4.1, flagged: false },
+        { id: nextId++, source: 'strava', date: '2027-01-04', kind: 'ride', park_miles: 11.6, flagged: false });
+      location.hash = '#me'; window.dispatchEvent(new HashChangeEvent('hashchange'));
+    },
+    stravaDisconnect: async () => { person.strava = false; person.entries = person.entries.filter((e) => e.source !== 'strava'); return view(); },
+  };
+
+  // A sample ride for people without a GPX file: in from Belle Meade, a lap of Percy Warner, back out.
+  window.WP100_SAMPLE_GPX = (() => {
+    const way = [[36.0950, -86.8620], [36.0880, -86.8700], [36.0800, -86.8760], [36.0700, -86.8800], [36.0600, -86.8780],
+      [36.0540, -86.8850], [36.0560, -86.8950], [36.0640, -86.8990], [36.0740, -86.8900], [36.0820, -86.8800], [36.0880, -86.8700], [36.0950, -86.8620]];
+    const pts = []; const t0 = Date.parse('2027-01-09T15:00:00Z');
+    for (let i = 1; i < way.length; i++) for (let k = 0; k < 20; k++) {
+      const f = k / 20; pts.push([way[i - 1][0] + (way[i][0] - way[i - 1][0]) * f, way[i - 1][1] + (way[i][1] - way[i - 1][1]) * f]);
+    }
+    pts.push(way[way.length - 1]);
+    return `<?xml version="1.0"?><gpx><trk><trkseg>${pts.map(([la, lo], i) => `<trkpt lat="${la.toFixed(5)}" lon="${lo.toFixed(5)}"><time>${new Date(t0 + i * 9000).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+  })();
+})();
+
+</script>
+<script>
+(function () {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const main = $('main');
+
+  // ---- API (the prototype swaps in an in-browser version) ----
+  async function call(method, url, body) {
+    const opts = { method, headers: {} };
+    if (body instanceof FormData) opts.body = body;
+    else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    const r = await fetch(url, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: r.status });
+    return data;
+  }
+  const API = window.WP100_API || {
+    community: () => call('GET', '/api/community'),
+    me: () => call('GET', '/api/me'),
+    join: (b) => call('POST', '/api/join', b),
+    login: (email) => call('POST', '/api/login', { email }),
+    signout: () => call('POST', '/api/signout'),
+    settings: (b) => call('POST', '/api/me', b),
+    upload: (file, kind) => { const f = new FormData(); f.append('file', file); f.append('kind', kind); return call('POST', '/api/upload', f); },
+    manual: (b) => call('POST', '/api/manual', b),
+    remove: (id) => call('DELETE', '/api/entries/' + id),
+    stravaConnect: () => { location.href = '/strava/connect'; },
+    stravaDisconnect: () => call('POST', '/api/strava/disconnect'),
+  };
+
+  let person = null;
+  async function loadMe() { try { person = await API.me(); } catch { person = null; } renderNav(); return person; }
+
+  // ---- park outline ----
+  function parkSvg({ track, inPark, stroke = 'var(--green)', width = 1.4 } = {}) {
+    const P = window.WARNER_PARKS, rings = [];
+    for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const kx = Math.cos(36.065 * Math.PI / 180);
+    const pts = rings.flat().concat(track ? track.map((p) => [p.lng, p.lat]) : []);
+    for (const [x, y] of pts) { x0 = Math.min(x0, x * kx); x1 = Math.max(x1, x * kx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const W = 400, s = (W - 20) / Math.max(x1 - x0, (y1 - y0)), H = Math.round((y1 - y0) * s + 20);
+    const pr = ([x, y]) => `${((x * kx - x0) * s + 10).toFixed(1)},${((y1 - y) * s + 10).toFixed(1)}`;
+    let out = rings.map((r) => `<path d="M${r.map(pr).join('L')}Z" fill="${track ? 'rgba(127,174,134,.12)' : 'none'}" style="stroke:${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`).join('');
+    if (track) {
+      let seg = [], segIn = null;
+      const flush = () => { if (seg.length > 1) out += `<polyline points="${seg.join(' ')}" fill="none" style="stroke:${segIn ? 'var(--green)' : '#a8aaa2'}" stroke-width="${segIn ? 2.4 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+      track.forEach((p, i) => {
+        const pin = inPark[i];
+        if (segIn !== null && pin !== segIn) { const last = seg[seg.length - 1]; flush(); seg = [last]; }
+        segIn = pin; seg.push(pr([p.lng, p.lat]));
+      });
+      flush();
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Percy and Edwin Warner Parks">${out}</svg>`;
+  }
+
+  // ---- views ----
+  const views = {
+    async ''() {
+      main.innerHTML = `<div class="wrap"><div class="hero">
+        <div>
+          <h1>100 miles in the Warner Parks.</h1>
+          <p class="lede">Walk, run, ride or hike 100 miles inside Percy and Edwin Warner Parks during 2027. Every mile in the parks counts.</p>
+          <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
+            <a class="btn ghost" href="#how">How it works</a></div>
+        </div>
+        <div class="map">${parkSvg({ stroke: '#a9c7a2', width: 1.2 })}</div>
+      </div>
+      <div class="stats" id="stats"></div></div>`;
+      const c = await API.community().catch(() => null);
+      if (c) $('#stats').innerHTML = `<div><b>${fmt(c.people)}</b>people in</div><div><b>${fmt(c.miles)}</b>miles in the parks</div><div><b>${fmt(c.finishers)}</b>finished</div>`;
+    },
+
+    async 'how'() {
+      main.innerHTML = `<div class="wrap"><h2>How it works</h2>
+        <ol class="how">
+          <li>Sign up with your name and email. It’s free.</li>
+          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot, bike or horse.</li>
+          <li>Connect Strava and your miles add themselves, or upload a GPS file, or just log your miles.</li>
+          <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
+        </ol>
+        <details><summary>Which miles count?</summary><p>Anything inside Percy Warner or Edwin Warner Park: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
+        <details><summary>Getting a GPS file out of your watch or app</summary>
+          <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
+          <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>
+          <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
+        <details><summary>No tracker?</summary><p>Log your miles by hand. We trust you.</p></details>
+        <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. GPS tracks are measured and then thrown away; they’re never stored or shown to anyone.</p></details>
+        <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
+    },
+
+    async 'join'() {
+      if (person) return go('me');
+      main.innerHTML = `<div class="wrap"><h2>Join the challenge</h2>
+        <form class="stack" id="f">
+          <label>Your name<input type="text" name="name" autocomplete="name" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" required></label>
+          <label class="check"><input type="checkbox" name="board" checked> Show my name and miles on the leaderboard</label>
+          <p class="error" id="err"></p>
+          <div class="actions"><button class="btn">Sign me up</button><a class="small muted" href="#signin">Already signed up?</a></div>
+        </form></div>`;
+      $('#f').onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target;
+        try { person = await API.join({ name: f.name.value, email: f.email.value, onLeaderboard: f.board.checked }); renderNav(); go('me'); }
+        catch (x) { $('#err').textContent = x.message; }
+      };
+    },
+
+    async 'signin'() {
+      main.innerHTML = `<div class="wrap"><h2>Sign in</h2>
+        <p class="muted">We’ll email you a link. No password needed.</p>
+        <form class="stack" id="f"><label>Email<input type="email" name="email" required></label>
+        <div class="actions"><button class="btn">Email me a link</button></div></form></div>`;
+      $('#f').onsubmit = async (e) => {
+        e.preventDefault(); await API.login(e.target.email.value).catch(() => {});
+        main.querySelector('.wrap').innerHTML = `<h2>Check your email</h2><p class="muted">If that address is signed up, a sign-in link is on its way.</p>`;
+      };
+    },
+
+    async 'me'() {
+      if (!(await loadMe())) return go('join');
+      const p = person, pct = Math.min(100, (p.miles / p.goal) * 100);
+      const done = p.miles >= p.goal;
+      const flash = { connected: 'Strava is connected. Your 2027 activities are being added now.', taken: 'That Strava account is already linked to another sign-up.', failed: 'Strava didn’t connect. Try again.', scope: 'To count your miles, allow access to your activities when Strava asks.' }[new URLSearchParams(location.search).get('strava')];
+      main.innerHTML = `<div class="wrap">
+        ${flash ? `<p class="small" style="margin:-24px 0 32px">${flash}</p>` : ''}
+        <p class="muted" style="margin:0 0 6px">${done ? `You did it, ${esc(p.name.split(' ')[0])}.` : esc(p.name)}</p>
+        <div class="progress-num">${fmt(p.miles, 1)}<span>of ${p.goal} miles</span></div>
+        <div class="bar"><i style="width:0"></i></div>
+        <div class="actions"><a class="btn" href="#add">Add miles</a>
+          ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
+        ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
+        <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table>${p.entries.map((e) => `<tr>
+          <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
+          <td>${e.kind[0].toUpperCase() + e.kind.slice(1)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
+          <td class="num">${fmt(e.park_miles, 1)} mi</td>
+          <td class="num" style="width:3em">${e.source !== 'strava' ? `<button class="link small" data-del="${e.id}" aria-label="Remove">✕</button>` : ''}</td></tr>`).join('')}</table>`
+          : '<p class="muted">Nothing yet. Your first trip to the parks will show up here.</p>'}</div>
+        <div class="panel small muted"><label class="check small"><input type="checkbox" id="lb" ${p.onLeaderboard ? 'checked' : ''}> Show me on the leaderboard</label>
+          <p><button class="link small" id="so">Sign out</button></p></div></div>`;
+      requestAnimationFrame(() => { $('.bar i').style.width = pct + '%'; });
+      $('#sc') && ($('#sc').onclick = () => API.stravaConnect());
+      $('#sd') && ($('#sd').onclick = async () => { person = await API.stravaDisconnect(); views['me'](); });
+      $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
+      $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
+      main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { person = await API.remove(+b.dataset.del); views['me'](); }));
+    },
+
+    async 'add'() {
+      if (!(await loadMe())) return go('join');
+      const today = new Date().toISOString().slice(0, 10);
+      main.innerHTML = `<div class="wrap"><h2>Add miles</h2>
+        <div class="tabs"><button class="on" data-t="file">GPS file</button><button data-t="manual">Log by hand</button></div>
+        <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
+      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const panes = {
+        file() {
+          $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
+            <label>Activity${kindSel('run')}</label>
+            <label class="drop" id="drop"><input type="file" accept=".gpx,.fit"><span id="dl">Drop a .gpx or .fit file here, or tap to choose one</span></label>
+            ${window.WP100_SAMPLE_GPX ? '<button class="link small" id="sample" type="button" style="justify-self:start">No file handy? Try a sample ride</button>' : ''}
+            <p class="error" id="err"></p></form><div class="result" id="res"></div>`;
+          const drop = $('#drop'), input = drop.querySelector('input');
+          const handle = async (file) => {
+            if (!file) return;
+            $('#err').textContent = ''; $('#dl').textContent = 'Measuring ' + file.name + '…';
+            let preview = '';
+            if (/\.gpx$/i.test(file.name) && window.ParkMiles) {
+              const track = ParkMiles.parseGpx(await file.text());
+              if (track.length > 1) preview = parkSvg({ track, inPark: ParkMiles.measure(track, WARNER_PARKS).inPark });
+            }
+            try {
+              const r = await API.upload(file, $('#f').kind.value);
+              person = r.me;
+              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${$('#f').kind.selectedOptions[0].text.toLowerCase()} were inside the parks. They’re added to your total.</p>
+                <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
+              $('#f').style.display = 'none';
+              $('#again').onclick = panes.file;
+            } catch (x) { $('#err').textContent = x.message; $('#dl').textContent = 'Drop a .gpx or .fit file here, or tap to choose one'; }
+          };
+          input.onchange = () => handle(input.files[0]);
+          $('#sample') && ($('#sample').onclick = () => { $('#f').kind.value = 'ride'; handle(new File([window.WP100_SAMPLE_GPX], 'sample-ride.gpx')); });
+          drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+          drop.ondragleave = () => drop.classList.remove('over');
+          drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files[0]); };
+        },
+        manual() {
+          $('#pane').innerHTML = `<form class="stack" id="f">
+            <div class="row2"><label>Miles in the parks<input type="number" name="miles" step="0.1" min="0.1" max="50" required></label>
+            <label>Date<input type="date" name="date" value="${today}" required></label></div>
+            <label>Activity${kindSel('walk')}</label>
+            <p class="error" id="err"></p><div class="actions"><button class="btn">Add</button></div></form>`;
+          $('#f').onsubmit = async (e) => {
+            e.preventDefault(); const f = e.target;
+            try { person = (await API.manual({ miles: +f.miles.value, date: f.date.value, kind: f.kind.value })).me; go('me'); }
+            catch (x) { $('#err').textContent = x.message; }
+          };
+        },
+      };
+      main.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
+        main.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); panes[b.dataset.t]();
+      }));
+      panes.file();
+    },
+
+    async 'board'() {
+      main.innerHTML = `<div class="wrap"><h2>Leaderboard</h2><div id="b" class="muted">Loading…</div></div>`;
+      const c = await API.community();
+      $('#b').className = '';
+      $('#b').innerHTML = c.leaderboard.length ? `<table>${c.leaderboard.map((r, i) => `<tr class="${person && r.name === person.name ? 'you' : ''}">
+          <td class="rank">${i + 1}</td><td>${esc(r.name)}${r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)} mi</td></tr>`).join('')}</table>
+        ${c.leaderboardNote ? `<p class="small muted" style="margin-top:18px">${c.leaderboardNote}</p>` : ''}`
+        : '<p class="muted">No miles yet. Be the first.</p>';
+    },
+  };
+
+  function renderNav() {
+    const r = route();
+    $('nav').innerHTML = `<a href="#board" class="${r === 'board' ? 'on' : ''}">Leaderboard</a>` +
+      (person ? `<a href="#me" class="${r === 'me' ? 'on' : ''}">My miles</a>` : `<a href="#signin" class="${r === 'signin' ? 'on' : ''}">Sign in</a>`);
+  }
+  const route = () => (location.hash.replace(/^#\/?/, '').split('?')[0]);
+  const go = (r) => { if (route() === r) render(); else location.hash = '#' + r; };
+  async function render() { const v = views[route()] || views['']; document.body.classList.toggle('home', !route()); renderNav(); window.scrollTo(0, 0); await v(); }
+
+  window.addEventListener('hashchange', render);
+  loadMe().then(render);
+})();
+
+</script>
+<div class="proto">Prototype · sample data</div>
+</body>
+</html>

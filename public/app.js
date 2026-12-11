@@ -1,0 +1,229 @@
+(function () {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const main = $('main');
+
+  // ---- API (the prototype swaps in an in-browser version) ----
+  async function call(method, url, body) {
+    const opts = { method, headers: {} };
+    if (body instanceof FormData) opts.body = body;
+    else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    const r = await fetch(url, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: r.status });
+    return data;
+  }
+  const API = window.WP100_API || {
+    community: () => call('GET', '/api/community'),
+    me: () => call('GET', '/api/me'),
+    join: (b) => call('POST', '/api/join', b),
+    login: (email) => call('POST', '/api/login', { email }),
+    signout: () => call('POST', '/api/signout'),
+    settings: (b) => call('POST', '/api/me', b),
+    upload: (file, kind) => { const f = new FormData(); f.append('file', file); f.append('kind', kind); return call('POST', '/api/upload', f); },
+    manual: (b) => call('POST', '/api/manual', b),
+    remove: (id) => call('DELETE', '/api/entries/' + id),
+    stravaConnect: () => { location.href = '/strava/connect'; },
+    stravaDisconnect: () => call('POST', '/api/strava/disconnect'),
+  };
+
+  let person = null;
+  async function loadMe() { try { person = await API.me(); } catch { person = null; } renderNav(); return person; }
+
+  // ---- park outline ----
+  function parkSvg({ track, inPark, stroke = 'var(--green)', width = 1.4 } = {}) {
+    const P = window.WARNER_PARKS, rings = [];
+    for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const kx = Math.cos(36.065 * Math.PI / 180);
+    const pts = rings.flat().concat(track ? track.map((p) => [p.lng, p.lat]) : []);
+    for (const [x, y] of pts) { x0 = Math.min(x0, x * kx); x1 = Math.max(x1, x * kx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const W = 400, s = (W - 20) / Math.max(x1 - x0, (y1 - y0)), H = Math.round((y1 - y0) * s + 20);
+    const pr = ([x, y]) => `${((x * kx - x0) * s + 10).toFixed(1)},${((y1 - y) * s + 10).toFixed(1)}`;
+    let out = rings.map((r) => `<path d="M${r.map(pr).join('L')}Z" fill="${track ? 'rgba(127,174,134,.12)' : 'none'}" style="stroke:${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`).join('');
+    if (track) {
+      let seg = [], segIn = null;
+      const flush = () => { if (seg.length > 1) out += `<polyline points="${seg.join(' ')}" fill="none" style="stroke:${segIn ? 'var(--green)' : '#a8aaa2'}" stroke-width="${segIn ? 2.4 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+      track.forEach((p, i) => {
+        const pin = inPark[i];
+        if (segIn !== null && pin !== segIn) { const last = seg[seg.length - 1]; flush(); seg = [last]; }
+        segIn = pin; seg.push(pr([p.lng, p.lat]));
+      });
+      flush();
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Percy and Edwin Warner Parks">${out}</svg>`;
+  }
+
+  // ---- views ----
+  const views = {
+    async ''() {
+      main.innerHTML = `<div class="wrap"><div class="hero">
+        <div>
+          <h1>100 miles in the Warner Parks.</h1>
+          <p class="lede">Walk, run, ride or hike 100 miles inside Percy and Edwin Warner Parks during 2027. Every mile in the parks counts.</p>
+          <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
+            <a class="btn ghost" href="#how">How it works</a></div>
+        </div>
+        <div class="map">${parkSvg({ stroke: '#a9c7a2', width: 1.2 })}</div>
+      </div>
+      <div class="stats" id="stats"></div></div>`;
+      const c = await API.community().catch(() => null);
+      if (c) $('#stats').innerHTML = `<div><b>${fmt(c.people)}</b>people in</div><div><b>${fmt(c.miles)}</b>miles in the parks</div><div><b>${fmt(c.finishers)}</b>finished</div>`;
+    },
+
+    async 'how'() {
+      main.innerHTML = `<div class="wrap"><h2>How it works</h2>
+        <ol class="how">
+          <li>Sign up with your name and email. It’s free.</li>
+          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot, bike or horse.</li>
+          <li>Connect Strava and your miles add themselves, or upload a GPS file, or just log your miles.</li>
+          <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
+        </ol>
+        <details><summary>Which miles count?</summary><p>Anything inside Percy Warner or Edwin Warner Park: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
+        <details><summary>Getting a GPS file out of your watch or app</summary>
+          <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
+          <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>
+          <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
+        <details><summary>No tracker?</summary><p>Log your miles by hand. We trust you.</p></details>
+        <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. GPS tracks are measured and then thrown away; they’re never stored or shown to anyone.</p></details>
+        <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
+    },
+
+    async 'join'() {
+      if (person) return go('me');
+      main.innerHTML = `<div class="wrap"><h2>Join the challenge</h2>
+        <form class="stack" id="f">
+          <label>Your name<input type="text" name="name" autocomplete="name" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" required></label>
+          <label class="check"><input type="checkbox" name="board" checked> Show my name and miles on the leaderboard</label>
+          <p class="error" id="err"></p>
+          <div class="actions"><button class="btn">Sign me up</button><a class="small muted" href="#signin">Already signed up?</a></div>
+        </form></div>`;
+      $('#f').onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target;
+        try { person = await API.join({ name: f.name.value, email: f.email.value, onLeaderboard: f.board.checked }); renderNav(); go('me'); }
+        catch (x) { $('#err').textContent = x.message; }
+      };
+    },
+
+    async 'signin'() {
+      main.innerHTML = `<div class="wrap"><h2>Sign in</h2>
+        <p class="muted">We’ll email you a link. No password needed.</p>
+        <form class="stack" id="f"><label>Email<input type="email" name="email" required></label>
+        <div class="actions"><button class="btn">Email me a link</button></div></form></div>`;
+      $('#f').onsubmit = async (e) => {
+        e.preventDefault(); await API.login(e.target.email.value).catch(() => {});
+        main.querySelector('.wrap').innerHTML = `<h2>Check your email</h2><p class="muted">If that address is signed up, a sign-in link is on its way.</p>`;
+      };
+    },
+
+    async 'me'() {
+      if (!(await loadMe())) return go('join');
+      const p = person, pct = Math.min(100, (p.miles / p.goal) * 100);
+      const done = p.miles >= p.goal;
+      const flash = { connected: 'Strava is connected. Your 2027 activities are being added now.', taken: 'That Strava account is already linked to another sign-up.', failed: 'Strava didn’t connect. Try again.', scope: 'To count your miles, allow access to your activities when Strava asks.' }[new URLSearchParams(location.search).get('strava')];
+      main.innerHTML = `<div class="wrap">
+        ${flash ? `<p class="small" style="margin:-24px 0 32px">${flash}</p>` : ''}
+        <p class="muted" style="margin:0 0 6px">${done ? `You did it, ${esc(p.name.split(' ')[0])}.` : esc(p.name)}</p>
+        <div class="progress-num">${fmt(p.miles, 1)}<span>of ${p.goal} miles</span></div>
+        <div class="bar"><i style="width:0"></i></div>
+        <div class="actions"><a class="btn" href="#add">Add miles</a>
+          ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
+        ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
+        <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table>${p.entries.map((e) => `<tr>
+          <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
+          <td>${e.kind[0].toUpperCase() + e.kind.slice(1)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
+          <td class="num">${fmt(e.park_miles, 1)} mi</td>
+          <td class="num" style="width:3em">${e.source !== 'strava' ? `<button class="link small" data-del="${e.id}" aria-label="Remove">✕</button>` : ''}</td></tr>`).join('')}</table>`
+          : '<p class="muted">Nothing yet. Your first trip to the parks will show up here.</p>'}</div>
+        <div class="panel small muted"><label class="check small"><input type="checkbox" id="lb" ${p.onLeaderboard ? 'checked' : ''}> Show me on the leaderboard</label>
+          <p><button class="link small" id="so">Sign out</button></p></div></div>`;
+      requestAnimationFrame(() => { $('.bar i').style.width = pct + '%'; });
+      $('#sc') && ($('#sc').onclick = () => API.stravaConnect());
+      $('#sd') && ($('#sd').onclick = async () => { person = await API.stravaDisconnect(); views['me'](); });
+      $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
+      $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
+      main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { person = await API.remove(+b.dataset.del); views['me'](); }));
+    },
+
+    async 'add'() {
+      if (!(await loadMe())) return go('join');
+      const today = new Date().toISOString().slice(0, 10);
+      main.innerHTML = `<div class="wrap"><h2>Add miles</h2>
+        <div class="tabs"><button class="on" data-t="file">GPS file</button><button data-t="manual">Log by hand</button></div>
+        <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
+      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const panes = {
+        file() {
+          $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
+            <label>Activity${kindSel('run')}</label>
+            <label class="drop" id="drop"><input type="file" accept=".gpx,.fit"><span id="dl">Drop a .gpx or .fit file here, or tap to choose one</span></label>
+            ${window.WP100_SAMPLE_GPX ? '<button class="link small" id="sample" type="button" style="justify-self:start">No file handy? Try a sample ride</button>' : ''}
+            <p class="error" id="err"></p></form><div class="result" id="res"></div>`;
+          const drop = $('#drop'), input = drop.querySelector('input');
+          const handle = async (file) => {
+            if (!file) return;
+            $('#err').textContent = ''; $('#dl').textContent = 'Measuring ' + file.name + '…';
+            let preview = '';
+            if (/\.gpx$/i.test(file.name) && window.ParkMiles) {
+              const track = ParkMiles.parseGpx(await file.text());
+              if (track.length > 1) preview = parkSvg({ track, inPark: ParkMiles.measure(track, WARNER_PARKS).inPark });
+            }
+            try {
+              const r = await API.upload(file, $('#f').kind.value);
+              person = r.me;
+              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${$('#f').kind.selectedOptions[0].text.toLowerCase()} were inside the parks. They’re added to your total.</p>
+                <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
+              $('#f').style.display = 'none';
+              $('#again').onclick = panes.file;
+            } catch (x) { $('#err').textContent = x.message; $('#dl').textContent = 'Drop a .gpx or .fit file here, or tap to choose one'; }
+          };
+          input.onchange = () => handle(input.files[0]);
+          $('#sample') && ($('#sample').onclick = () => { $('#f').kind.value = 'ride'; handle(new File([window.WP100_SAMPLE_GPX], 'sample-ride.gpx')); });
+          drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+          drop.ondragleave = () => drop.classList.remove('over');
+          drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files[0]); };
+        },
+        manual() {
+          $('#pane').innerHTML = `<form class="stack" id="f">
+            <div class="row2"><label>Miles in the parks<input type="number" name="miles" step="0.1" min="0.1" max="50" required></label>
+            <label>Date<input type="date" name="date" value="${today}" required></label></div>
+            <label>Activity${kindSel('walk')}</label>
+            <p class="error" id="err"></p><div class="actions"><button class="btn">Add</button></div></form>`;
+          $('#f').onsubmit = async (e) => {
+            e.preventDefault(); const f = e.target;
+            try { person = (await API.manual({ miles: +f.miles.value, date: f.date.value, kind: f.kind.value })).me; go('me'); }
+            catch (x) { $('#err').textContent = x.message; }
+          };
+        },
+      };
+      main.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
+        main.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); panes[b.dataset.t]();
+      }));
+      panes.file();
+    },
+
+    async 'board'() {
+      main.innerHTML = `<div class="wrap"><h2>Leaderboard</h2><div id="b" class="muted">Loading…</div></div>`;
+      const c = await API.community();
+      $('#b').className = '';
+      $('#b').innerHTML = c.leaderboard.length ? `<table>${c.leaderboard.map((r, i) => `<tr class="${person && r.name === person.name ? 'you' : ''}">
+          <td class="rank">${i + 1}</td><td>${esc(r.name)}${r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)} mi</td></tr>`).join('')}</table>
+        ${c.leaderboardNote ? `<p class="small muted" style="margin-top:18px">${c.leaderboardNote}</p>` : ''}`
+        : '<p class="muted">No miles yet. Be the first.</p>';
+    },
+  };
+
+  function renderNav() {
+    const r = route();
+    $('nav').innerHTML = `<a href="#board" class="${r === 'board' ? 'on' : ''}">Leaderboard</a>` +
+      (person ? `<a href="#me" class="${r === 'me' ? 'on' : ''}">My miles</a>` : `<a href="#signin" class="${r === 'signin' ? 'on' : ''}">Sign in</a>`);
+  }
+  const route = () => (location.hash.replace(/^#\/?/, '').split('?')[0]);
+  const go = (r) => { if (route() === r) render(); else location.hash = '#' + r; };
+  async function render() { const v = views[route()] || views['']; document.body.classList.toggle('home', !route()); renderNav(); window.scrollTo(0, 0); await v(); }
+
+  window.addEventListener('hashchange', render);
+  loadMe().then(render);
+})();
