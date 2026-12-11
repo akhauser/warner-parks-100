@@ -398,7 +398,7 @@ tr.detail td { padding: 4px 0 22px; }
   async function drawRoute(el, route) {
     const track = route.map(([lat, lng]) => ({ lat, lng })), inPark = route.map((p) => !!p[2]);
     if (!(await loadLeaflet())) { el.innerHTML = parkSvg({ track, inPark }); el.classList.add('svg'); return; }
-    const map = L.map(el, { scrollWheelZoom: false, attributionControl: true });
+    const map = L.map(el, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
     const P = window.WARNER_PARKS;
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
@@ -407,7 +407,7 @@ tr.detail td { padding: 4px 0 22px; }
     const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#4a4a46', weight: 4, opacity: .85, dashArray: '6 7' }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
-    const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.08);
+    const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.04);
     map.fitBounds(bounds);
     setTimeout(() => { map.invalidateSize(); map.fitBounds(bounds); }, 60); // after the panel has its final size
   }
