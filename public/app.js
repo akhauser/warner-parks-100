@@ -150,7 +150,7 @@
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
           <img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
-          <h1>100 Miles For 100 Years of Warner Parks</h1>
+          <h1>100 Miles Challenge</h1>
           <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
