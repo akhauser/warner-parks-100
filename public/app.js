@@ -3,7 +3,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const main = $('main');
-  const KINDS = [['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Ride'], ['horse', 'Horseback'], ['other', 'Other']];
+  const KINDS = [['walk', 'Walk'], ['run', 'Run'], ['ride', 'Ride'], ['other', 'Other']];
   const kindLabel = (k) => (KINDS.find((x) => x[0] === k) || [k, k])[1];
   const chips = (items, on) => `<div class="chips" role="tablist">${items.map(([k, label, extra]) =>
     `<button type="button" role="tab" data-k="${k}" class="${k === on ? 'on' : ''}">${label}${extra != null ? `<span>${extra}</span>` : ''}</button>`).join('')}</div>`;
@@ -150,7 +150,7 @@
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
           <h1>100 Miles For 100 Years of Warner Parks</h1>
-          <p class="lede">Walk, run, ride or hike 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
+          <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
@@ -168,7 +168,7 @@
       main.innerHTML = `<div class="wrap"><h2>How it works</h2>
         <ol class="how">
           <li>Sign up with your name and email. It’s free.</li>
-          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot, bike or horse.</li>
+          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot or by bike.</li>
           <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
           <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
         </ol>
@@ -281,7 +281,7 @@
       const today = new Date().toISOString().slice(0, 10);
       main.innerHTML = `<div class="wrap"><h2>Upload a GPS file</h2>
         <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
-      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Bike ride'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
       const panes = {
         file() {
           $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
@@ -304,7 +304,7 @@
             try {
               const r = await API.upload(file, $('#f').kind.value);
               person = r.me;
-              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
+              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', other: 'activity' }[r.kind || $('#f').kind.value];
               $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${kname} were inside the parks. They’re added to your total.</p>
                 ${r.kindFromFile ? `<p class="small muted">Activity type read from the file: ${kindLabel(r.kind)}.</p>` : ''}
                 <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
@@ -329,7 +329,7 @@
       $('#b').className = '';
       const unit = kind ? ` ${kindLabel(kind).toLowerCase()} miles` : ' mi';
       $('#b').innerHTML = c.leaderboard.length ? `<table>${c.leaderboard.map((r, i) => `<tr class="${person && r.name === person.name ? 'you' : ''}">
-          <td class="rank">${i + 1}</td><td>${esc(r.name)}${!kind && r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)}${unit}</td></tr>`).join('')}</table>
+          <td class="rank">${i + 1}</td><td>${esc(r.name)}</td><td class="num${!kind && r.miles >= c.goal ? ' done' : ''}">${!kind && r.miles >= c.goal ? '<span class="goal" title="Reached 100 miles" aria-label="Reached 100 miles">✓</span>' : ''}${fmt(r.miles, 1)}${unit}</td></tr>`).join('')}</table>
         ${c.leaderboardNote ? `<p class="small muted" style="margin-top:18px">${c.leaderboardNote}</p>` : ''}`
         : `<p class="muted">${kind ? 'No ' + kindLabel(kind).toLowerCase() + ' miles yet.' : 'No miles yet. Be the first.'}</p>`;
     },

@@ -1,7 +1,7 @@
 // In-browser stand-in for the server, so the board can click through the site with no backend.
 (function () {
   const goal = 100;
-  const sample = [['Maya R.', 61.2], ['Tom Okafor', 54.8], ['Priya S.', 47.5], ['Jess & Ben', 39.1], ['Luis M.', 33.0], ['Hannah K.', 28.4], ['Sam W.', 21.7]];
+  const sample = [['Maya R.', 112.4], ['Tom Okafor', 104.0], ['Priya S.', 47.5], ['Jess & Ben', 39.1], ['Luis M.', 33.0], ['Hannah K.', 28.4], ['Sam W.', 21.7]];
   let person = null, nextId = 1;
   const round1 = (n) => Math.round(n * 10) / 10;
   const view = () => person && { ...person, miles: round1(person.entries.reduce((s, e) => s + e.park_miles, 0)),
@@ -17,7 +17,7 @@
     },
     googleSignIn: () => { person = person || { name: 'Drew Hauser', email: 'drew@gmail.com', onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] }; go('#me'); },
     community: async (kind) => {
-      const share = { walk: 0.32, run: 0.35, ride: 0.3, horse: 0.03 };
+      const share = { walk: 0.33, run: 0.36, ride: 0.31 };
       const myMiles = !person ? 0 : kind ? person.entries.filter((e) => e.kind === kind).reduce((a, e) => a + e.park_miles, 0) : view().miles;
       const mine = person && person.onLeaderboard ? [[person.name, round1(myMiles)]] : [];
       const scaled = kind ? sample.map(([n, m], i) => [n, round1(m * share[kind] * (0.6 + ((i * 37) % 9) / 10))]) : sample;

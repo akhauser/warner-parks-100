@@ -98,7 +98,7 @@
   }
 
   // Speeds above these (sustained between GPS points inside the park) get flagged for review.
-  const MAX_MPH = { walk: 9, hike: 9, run: 16, ride: 40, horse: 25, other: 40 };
+  const MAX_MPH = { walk: 9, hike: 9, run: 16, ride: 40, other: 40 };
 
   // GPX text -> track. Regex-based so it runs the same in Node and the browser.
   function parseGpx(text) {
@@ -115,14 +115,13 @@
     return pts;
   }
 
-  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride | hike | horse, or null.
+  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride, or null.
   function kindFromLabel(label) {
     if (label == null) return null;
     const t = String(label).trim().toLowerCase();
     if (!t) return null;
     const STRAVA_CODES = { 1: 'ride', 9: 'run', 10: 'walk' }; // Strava's numeric GPX types
     if (/^\d+$/.test(t)) return STRAVA_CODES[+t] || null;
-    if (/horse|equestrian|riding_horse/.test(t)) return 'horse';
     if (/run|jog/.test(t)) return 'run';
     if (/cycl|bik|ride|mtb|gravel|velo/.test(t)) return 'ride';
     if (/hik|trek|mountaineer/.test(t)) return 'walk'; // hikes and walks are one type

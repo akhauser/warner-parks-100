@@ -88,7 +88,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await req('POST', '/api/upload', typed('', T0 + 4 * 864e5)); assert.strictEqual(r.json.kind, 'walk', 'falls back to the dropdown'); assert(!r.json.kindFromFile);
   for (const e of (await req('GET', '/api/me')).json.entries.filter((e) => e.date > '2027-03-04')) await req('DELETE', '/api/entries/' + e.id);
   const { kindFromLabel } = require('../shared/parkmiles');
-  assert.deepStrictEqual(['Hiking', 'road_biking', 'walking', 'Horseback Riding', 'swimming', '1'].map(kindFromLabel), ['walk', 'ride', 'walk', 'horse', null, 'ride']);
+  assert.deepStrictEqual(['Hiking', 'road_biking', 'walking', 'Horseback Riding', 'swimming', '1'].map(kindFromLabel), ['walk', 'ride', 'walk', null, null, 'ride']);
 
   r = await req('POST', '/api/manual', { miles: 3.5, date: '2027-03-10', kind: 'walk' }); assert.strictEqual(r.status, 404, 'hand entry is disabled');
 
@@ -119,7 +119,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // leaderboard by activity type
   r = await req('GET', '/api/community?kind=run'); assert.strictEqual(r.json.kind, 'run'); assert(r.json.leaderboard.length === 1);
-  r = await req('GET', '/api/community?kind=horse'); assert.strictEqual(r.json.leaderboard.length, 0);
+  r = await req('GET', '/api/community?kind=ride'); assert.strictEqual(r.json.leaderboard.length, 0);
   r = await req('GET', '/api/community?kind=bogus'); assert.strictEqual(r.json.kind, null);
 
   // test accounts (@example.com) don't count

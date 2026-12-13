@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>100 Miles For 100 Years of Warner Parks</title>
-<meta name="description" content="Walk, run, ride or hike 100 miles inside Warner Parks in 2027.">
+<meta name="description" content="Walk, run or ride 100 miles inside Warner Parks in 2027.">
 <meta name="claude:search" content="A clickable prototype of the Warner Parks 100 challenge site: sign up, add miles from a GPS file or by hand, connect Strava, and watch progress toward 100 miles. Clean single-column pages with a line drawing of the park outline. Sample data only.">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Public+Sans:wght@400;500;600&display=swap');
@@ -150,6 +150,9 @@ tr[hidden] { display: none; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .addemail { margin-top: 28px; max-width: 520px; }
 .addemail .row { display: flex; gap: 8px; margin-top: 6px; }
+.num.done { color: var(--green); font-weight: 600; }
+.goal { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%;
+  background: #1a9737; color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
 
 </style>
@@ -276,7 +279,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
   }
 
   // Speeds above these (sustained between GPS points inside the park) get flagged for review.
-  const MAX_MPH = { walk: 9, hike: 9, run: 16, ride: 40, horse: 25, other: 40 };
+  const MAX_MPH = { walk: 9, hike: 9, run: 16, ride: 40, other: 40 };
 
   // GPX text -> track. Regex-based so it runs the same in Node and the browser.
   function parseGpx(text) {
@@ -293,14 +296,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
     return pts;
   }
 
-  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride | hike | horse, or null.
+  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride, or null.
   function kindFromLabel(label) {
     if (label == null) return null;
     const t = String(label).trim().toLowerCase();
     if (!t) return null;
     const STRAVA_CODES = { 1: 'ride', 9: 'run', 10: 'walk' }; // Strava's numeric GPX types
     if (/^\d+$/.test(t)) return STRAVA_CODES[+t] || null;
-    if (/horse|equestrian|riding_horse/.test(t)) return 'horse';
     if (/run|jog/.test(t)) return 'run';
     if (/cycl|bik|ride|mtb|gravel|velo/.test(t)) return 'ride';
     if (/hik|trek|mountaineer/.test(t)) return 'walk'; // hikes and walks are one type
@@ -323,7 +325,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
 // In-browser stand-in for the server, so the board can click through the site with no backend.
 (function () {
   const goal = 100;
-  const sample = [['Maya R.', 61.2], ['Tom Okafor', 54.8], ['Priya S.', 47.5], ['Jess & Ben', 39.1], ['Luis M.', 33.0], ['Hannah K.', 28.4], ['Sam W.', 21.7]];
+  const sample = [['Maya R.', 112.4], ['Tom Okafor', 104.0], ['Priya S.', 47.5], ['Jess & Ben', 39.1], ['Luis M.', 33.0], ['Hannah K.', 28.4], ['Sam W.', 21.7]];
   let person = null, nextId = 1;
   const round1 = (n) => Math.round(n * 10) / 10;
   const view = () => person && { ...person, miles: round1(person.entries.reduce((s, e) => s + e.park_miles, 0)),
@@ -339,7 +341,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
     },
     googleSignIn: () => { person = person || { name: 'Drew Hauser', email: 'drew@gmail.com', onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] }; go('#me'); },
     community: async (kind) => {
-      const share = { walk: 0.32, run: 0.35, ride: 0.3, horse: 0.03 };
+      const share = { walk: 0.33, run: 0.36, ride: 0.31 };
       const myMiles = !person ? 0 : kind ? person.entries.filter((e) => e.kind === kind).reduce((a, e) => a + e.park_miles, 0) : view().miles;
       const mine = person && person.onLeaderboard ? [[person.name, round1(myMiles)]] : [];
       const scaled = kind ? sample.map(([n, m], i) => [n, round1(m * share[kind] * (0.6 + ((i * 37) % 9) / 10))]) : sample;
@@ -401,7 +403,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const main = $('main');
-  const KINDS = [['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Ride'], ['horse', 'Horseback'], ['other', 'Other']];
+  const KINDS = [['walk', 'Walk'], ['run', 'Run'], ['ride', 'Ride'], ['other', 'Other']];
   const kindLabel = (k) => (KINDS.find((x) => x[0] === k) || [k, k])[1];
   const chips = (items, on) => `<div class="chips" role="tablist">${items.map(([k, label, extra]) =>
     `<button type="button" role="tab" data-k="${k}" class="${k === on ? 'on' : ''}">${label}${extra != null ? `<span>${extra}</span>` : ''}</button>`).join('')}</div>`;
@@ -548,7 +550,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
           <h1>100 Miles For 100 Years of Warner Parks</h1>
-          <p class="lede">Walk, run, ride or hike 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
+          <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
@@ -566,7 +568,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       main.innerHTML = `<div class="wrap"><h2>How it works</h2>
         <ol class="how">
           <li>Sign up with your name and email. It’s free.</li>
-          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot, bike or horse.</li>
+          <li>Get out in the parks any time from January 1 to December 31, 2027, on foot or by bike.</li>
           <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
           <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
         </ol>
@@ -679,7 +681,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       const today = new Date().toISOString().slice(0, 10);
       main.innerHTML = `<div class="wrap"><h2>Upload a GPS file</h2>
         <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
-      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Bike ride'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
       const panes = {
         file() {
           $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
@@ -702,7 +704,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
             try {
               const r = await API.upload(file, $('#f').kind.value);
               person = r.me;
-              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
+              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', other: 'activity' }[r.kind || $('#f').kind.value];
               $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${kname} were inside the parks. They’re added to your total.</p>
                 ${r.kindFromFile ? `<p class="small muted">Activity type read from the file: ${kindLabel(r.kind)}.</p>` : ''}
                 <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
@@ -727,7 +729,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       $('#b').className = '';
       const unit = kind ? ` ${kindLabel(kind).toLowerCase()} miles` : ' mi';
       $('#b').innerHTML = c.leaderboard.length ? `<table>${c.leaderboard.map((r, i) => `<tr class="${person && r.name === person.name ? 'you' : ''}">
-          <td class="rank">${i + 1}</td><td>${esc(r.name)}${!kind && r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)}${unit}</td></tr>`).join('')}</table>
+          <td class="rank">${i + 1}</td><td>${esc(r.name)}</td><td class="num${!kind && r.miles >= c.goal ? ' done' : ''}">${!kind && r.miles >= c.goal ? '<span class="goal" title="Reached 100 miles" aria-label="Reached 100 miles">✓</span>' : ''}${fmt(r.miles, 1)}${unit}</td></tr>`).join('')}</table>
         ${c.leaderboardNote ? `<p class="small muted" style="margin-top:18px">${c.leaderboardNote}</p>` : ''}`
         : `<p class="muted">${kind ? 'No ' + kindLabel(kind).toLowerCase() + ' miles yet.' : 'No miles yet. Be the first.'}</p>`;
     },

@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS entries (
   source TEXT NOT NULL,            -- upload | manual | strava
   source_ref TEXT,                 -- file hash or strava activity id (dedupe)
   date TEXT NOT NULL,              -- YYYY-MM-DD
-  kind TEXT NOT NULL,              -- walk | run | ride | hike | horse | other
+  kind TEXT NOT NULL,              -- walk | run | ride | other
   park_miles REAL NOT NULL,
   total_miles REAL,
   flagged INTEGER NOT NULL DEFAULT 0,
@@ -86,9 +86,10 @@ const q = {
   totalFor: db.prepare('SELECT COALESCE(SUM(park_miles),0) AS miles FROM entries WHERE person_id = ?'),
 };
 
-const kinds = ['walk', 'run', 'ride', 'horse', 'other']; // walks and hikes count as one type
-const normKind = (k) => (k === 'hike' ? 'walk' : k);
+const kinds = ['walk', 'run', 'ride', 'other']; // hikes count as walks
+const normKind = (k) => (k === 'hike' ? 'walk' : k === 'horse' ? 'other' : k);
 db.exec("UPDATE entries SET kind = 'walk' WHERE kind = 'hike'"); // older entries
+db.exec("UPDATE entries SET kind = 'other' WHERE kind = 'horse'");
 const round1 = (n) => Math.round(n * 10) / 10;
 const inWindow = (d) => d >= cfg.start && d <= cfg.end;
 const uploadDateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && (cfg.testAnyDate || inWindow(d));

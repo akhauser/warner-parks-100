@@ -141,4 +141,7 @@ tr[hidden] { display: none; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .addemail { margin-top: 28px; max-width: 520px; }
 .addemail .row { display: flex; gap: 8px; margin-top: 6px; }
+.num.done { color: var(--green); font-weight: 600; }
+.goal { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%;
+  background: #1a9737; color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
