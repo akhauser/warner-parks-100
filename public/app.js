@@ -80,11 +80,12 @@
       return c;
     };
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const trees = []; const cell = 13;
+    const trees = []; const cell = 21;
     for (let y = pad; y < H - pad; y += cell) for (let x = pad; x < W - pad; x += cell) {
       const tx = x + rnd() * cell, ty = y + rnd() * cell;
-      if (rnd() < 0.42 || !inside(tx, ty) || !inside(tx, ty - 7)) continue;
-      const h = 4.5 + rnd() * 4, w = h * 0.62, o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
+      const h = 9 + rnd() * 6, w = h * 0.6;
+      if (rnd() < 0.3 || !inside(tx, ty) || !inside(tx, ty - h) || !inside(tx - w / 2, ty) || !inside(tx + w / 2, ty)) continue;
+      const o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
       trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#cfe2c8' : '#8fb487'}" fill-opacity="${o}"/>`);
     }
 
