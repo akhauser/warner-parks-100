@@ -133,4 +133,12 @@ tr[hidden] { display: none; }
 .parkart .tree { opacity: 0; animation: grow .7s ease-out forwards; animation-delay: calc(var(--i) * 35ms); transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes grow { from { opacity: 0; transform: scaleY(.3); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .parkart .tree { opacity: 1; } }
+.oauth { display: grid; gap: 10px; }
+.oauth .btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.btn.google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #dadce0; }
+.btn.google:hover { background: #f7f8f8; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 22px 0 18px; max-width: 400px; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.addemail { margin-top: 28px; max-width: 520px; }
+.addemail .row { display: flex; gap: 8px; margin-top: 6px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }

@@ -27,6 +27,11 @@ const cfg = {
   // Testing only: let uploads and hand-logged miles from any date count. Strava sync still uses the challenge dates.
   testAnyDate: process.env.TEST_ANY_DATE === 'true',
   resendKey: process.env.RESEND_API_KEY,
+  googleClientId: process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID : undefined, // Google sign-in is on only when both are set
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  googleAuthUrl: process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
+  googleTokenUrl: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
+  googleUserinfoUrl: process.env.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo',
   mailFrom: process.env.MAIL_FROM || 'Warner Parks 100 <hello@warnerparks100.org>',
   stravaApi: process.env.STRAVA_API_BASE || 'https://www.strava.com',
 };
@@ -91,7 +96,7 @@ const uploadDateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && (cfg.testAnyDate ||
 function publicPerson(p) {
   const miles = q.totalFor.get(p.id).miles;
   return {
-    name: p.name, email: p.email, onLeaderboard: !!p.on_leaderboard,
+    name: p.name, email: p.email.endsWith(NO_EMAIL) ? null : p.email, needsEmail: p.email.endsWith(NO_EMAIL), onLeaderboard: !!p.on_leaderboard,
     strava: !!p.strava_athlete_id, stravaAvailable: !!cfg.stravaClientId,
     miles: round1(miles), goal: cfg.goalMiles,
     entries: q.entriesFor.all(p.id).map((e) => ({ ...e, park_miles: round1(e.park_miles),
@@ -113,7 +118,28 @@ const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: cfg.baseUrl.starts
 function me(req) { const s = req.cookies[COOKIE]; return s ? q.personBySession.get(s) : null; }
 function requireMe(req, res, next) { const p = me(req); if (!p) return res.status(401).json({ error: 'Please sign in.' }); req.person = p; next(); }
 
-app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.start, end: cfg.end, strava: !!cfg.stravaClientId }));
+app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.start, end: cfg.end, strava: !!cfg.stravaClientId, google: !!cfg.googleClientId }));
+
+// ---------- sign-in helpers (Strava and Google) ----------
+const NO_EMAIL = '@no-email.invalid'; // placeholder for people who joined with Strava, which doesn't share email addresses
+const OAUTH_COOKIE = 'wp100_oauth';
+function startOAuth(res, kind) { // random state kept in a short-lived cookie, checked on the way back
+  const state = kind + '.' + crypto.randomBytes(16).toString('hex');
+  res.cookie(OAUTH_COOKIE, state, { httpOnly: true, sameSite: 'lax', secure: cfg.baseUrl.startsWith('https'), maxAge: 10 * 60e3 });
+  return state;
+}
+function checkOAuth(req, res, kind) {
+  const ok = req.query.state && req.cookies[OAUTH_COOKIE] === req.query.state && req.query.state.startsWith(kind + '.');
+  res.clearCookie(OAUTH_COOKIE);
+  return ok;
+}
+function signIn(res, person) { res.cookie(COOKIE, person.session, cookieOpts); }
+function createPerson(name, email) {
+  const session = crypto.randomBytes(24).toString('hex');
+  q.insertPerson.run(String(name || 'Park friend').slice(0, 60), email, session, 1);
+  if (email.endsWith('@example.com')) db.prepare('UPDATE people SET test = 1 WHERE email = ?').run(email);
+  return q.personBySession.get(session);
+}
 
 // Community totals (aggregate only) + opt-in leaderboard
 app.get('/api/community', (req, res) => {
@@ -144,6 +170,13 @@ app.post('/api/join', (req, res) => {
 app.get('/api/me', requireMe, (req, res) => res.json(publicPerson(req.person)));
 app.post('/api/me', requireMe, (req, res) => {
   if (typeof req.body.onLeaderboard === 'boolean') db.prepare('UPDATE people SET on_leaderboard=? WHERE id=?').run(req.body.onLeaderboard ? 1 : 0, req.person.id);
+  if (typeof req.body.email === 'string') {
+    const email = req.body.email.trim().toLowerCase().slice(0, 120);
+    if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'That email doesn’t look right.' });
+    const other = q.personByEmail.get(email);
+    if (other && other.id !== req.person.id) return res.status(409).json({ error: 'That email is already used by another sign-up.' });
+    db.prepare('UPDATE people SET email=? WHERE id=?').run(email, req.person.id);
+  }
   res.json(publicPerson(q.personBySession.get(req.person.session)));
 });
 app.post('/api/signout', (req, res) => res.clearCookie(COOKIE).json({ ok: true }));
@@ -248,31 +281,64 @@ app.delete('/api/entries/:id', requireMe, (req, res) => {
 const STRAVA_TYPES = { Walk: 'walk', Hike: 'walk', Run: 'run', TrailRun: 'run', Ride: 'ride', MountainBikeRide: 'ride',
   GravelRide: 'ride', EBikeRide: 'ride', EMountainBikeRide: 'ride', VirtualRide: null, VirtualRun: null };
 
+// One Strava flow does three jobs: connect Strava for someone signed in, sign in someone who connected before,
+// or create an account for someone new. Every path also turns on activity sync.
 app.get('/strava/connect', (req, res) => {
-  const p = me(req);
-  if (!p || !cfg.stravaClientId) return res.redirect('/#me');
-  const state = crypto.createHmac('sha256', cfg.stravaClientSecret).update(p.session).digest('hex').slice(0, 32);
+  if (!cfg.stravaClientId) return res.redirect('/#signin');
   const u = new URL(cfg.stravaApi + '/oauth/authorize');
   u.search = new URLSearchParams({ client_id: cfg.stravaClientId, response_type: 'code', approval_prompt: 'auto',
-    redirect_uri: `${cfg.baseUrl}/strava/callback`, scope: 'activity:read_all', state }).toString();
+    redirect_uri: `${cfg.baseUrl}/strava/callback`, scope: 'activity:read_all', state: startOAuth(res, 'strava') }).toString();
   res.redirect(u.toString());
 });
 
 app.get('/strava/callback', async (req, res) => {
-  const p = me(req);
-  if (!p || req.query.error) return res.redirect('/?strava=cancelled#me');
-  const expected = crypto.createHmac('sha256', cfg.stravaClientSecret).update(p.session).digest('hex').slice(0, 32);
-  if (req.query.state !== expected) return res.redirect('/?strava=failed#me');
-  if (!String(req.query.scope || '').includes('activity:read')) return res.redirect('/?strava=scope#me');
+  let p = me(req);
+  const back = p ? '#me' : '#signin';
+  if (req.query.error) return res.redirect('/?strava=cancelled' + back);
+  if (!checkOAuth(req, res, 'strava')) return res.redirect('/?strava=failed' + back);
+  if (!String(req.query.scope || '').includes('activity:read')) return res.redirect('/?strava=scope' + back);
   try {
     const tok = await stravaToken({ grant_type: 'authorization_code', code: req.query.code });
-    const other = q.personByAthlete.get(tok.athlete.id);
-    if (other && other.id !== p.id) return res.redirect('/?strava=taken#me');
+    const owner = q.personByAthlete.get(tok.athlete.id);
+    if (p && owner && owner.id !== p.id) return res.redirect('/?strava=taken#me');
+    if (!p) p = owner || createPerson([tok.athlete.firstname, tok.athlete.lastname].filter(Boolean).join(' '), `strava-${tok.athlete.id}${NO_EMAIL}`);
     db.prepare('UPDATE people SET strava_athlete_id=?, strava_access=?, strava_refresh=?, strava_expires=? WHERE id=?')
       .run(tok.athlete.id, tok.access_token, tok.refresh_token, tok.expires_at, p.id);
+    signIn(res, p);
     backfill(p.id).catch((e) => console.error('backfill', e));
-    res.redirect('/?strava=connected#me');
-  } catch (e) { console.error(e); res.redirect('/?strava=failed#me'); }
+    res.redirect(owner ? '/#me' : '/?strava=connected#me');
+  } catch (e) { console.error(e); res.redirect('/?strava=failed' + back); }
+});
+
+// ---------- Google sign-in ----------
+app.get('/signin/google', (req, res) => {
+  if (!cfg.googleClientId) return res.redirect('/#signin');
+  const u = new URL(cfg.googleAuthUrl);
+  u.search = new URLSearchParams({ client_id: cfg.googleClientId, redirect_uri: `${cfg.baseUrl}/signin/google/callback`,
+    response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state: startOAuth(res, 'google') }).toString();
+  res.redirect(u.toString());
+});
+
+app.get('/signin/google/callback', async (req, res) => {
+  if (req.query.error || !checkOAuth(req, res, 'google')) return res.redirect('/?google=failed#signin');
+  try {
+    const t = await fetch(cfg.googleTokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: req.query.code, client_id: cfg.googleClientId, client_secret: cfg.googleClientSecret,
+        redirect_uri: `${cfg.baseUrl}/signin/google/callback`, grant_type: 'authorization_code' }) });
+    if (!t.ok) throw new Error('google token ' + t.status);
+    const { access_token } = await t.json();
+    const u = await (await fetch(cfg.googleUserinfoUrl, { headers: { Authorization: `Bearer ${access_token}` } })).json();
+    if (!u.email || u.email_verified === false) return res.redirect('/?google=failed#signin');
+    const email = u.email.toLowerCase();
+    const current = me(req);
+    let p = q.personByEmail.get(email);
+    if (!p && current && current.email.endsWith(NO_EMAIL)) { // a Strava-only account adding its Google email
+      db.prepare('UPDATE people SET email=? WHERE id=?').run(email, current.id); p = q.personBySession.get(current.session);
+    }
+    if (!p) p = createPerson(u.name || email.split('@')[0], email);
+    signIn(res, p);
+    res.redirect('/#me');
+  } catch (e) { console.error(e); res.redirect('/?google=failed#signin'); }
 });
 
 app.post('/api/strava/disconnect', requireMe, async (req, res) => {

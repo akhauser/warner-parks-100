@@ -8,7 +8,14 @@
     entries: [...person.entries].sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => ({ ...e, park_miles: round1(e.park_miles) })) };
   const fail = (m) => Promise.reject(new Error(m));
 
+  const go = (h) => { location.hash = h; window.dispatchEvent(new HashChangeEvent('hashchange')); };
   window.WP100_API = {
+    config: async () => ({ strava: true, google: true }),
+    stravaSignIn: () => {
+      person = person || { name: 'Drew Hauser', email: null, needsEmail: true, onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] };
+      window.WP100_API.stravaConnect();
+    },
+    googleSignIn: () => { person = person || { name: 'Drew Hauser', email: 'drew@gmail.com', onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] }; go('#me'); },
     community: async (kind) => {
       const share = { walk: 0.32, run: 0.35, ride: 0.3, horse: 0.03 };
       const myMiles = !person ? 0 : kind ? person.entries.filter((e) => e.kind === kind).reduce((a, e) => a + e.park_miles, 0) : view().miles;
@@ -25,7 +32,7 @@
     },
     login: async () => ({ ok: true }),
     signout: async () => { person = null; return { ok: true }; },
-    settings: async (b) => { Object.assign(person, b); return view(); },
+    settings: async (b) => { Object.assign(person, b); if (b.email) person.needsEmail = false; return view(); },
     upload: async (file, kind) => {
       if (!/\.gpx$/i.test(file.name)) return fail('The prototype reads .gpx files. The live site also takes .fit.');
       const text = await file.text(); const track = ParkMiles.parseGpx(text);

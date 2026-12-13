@@ -19,6 +19,9 @@
     return data;
   }
   const API = window.WP100_API || {
+    config: () => call('GET', '/api/config'),
+    stravaSignIn: () => { location.href = '/strava/connect'; },
+    googleSignIn: () => { location.href = '/signin/google'; },
     community: (kind) => call('GET', '/api/community' + (kind ? '?kind=' + kind : '')),
     me: () => call('GET', '/api/me'),
     join: (b) => call('POST', '/api/join', b),
@@ -32,7 +35,7 @@
     stravaDisconnect: () => call('POST', '/api/strava/disconnect'),
   };
 
-  let person = null;
+  let person = null, config = {};
   async function loadMe() { try { person = await API.me(); } catch { person = null; } renderNav(); return person; }
 
   // ---- park outline ----
@@ -124,6 +127,18 @@
     setTimeout(() => { map.invalidateSize(); map.fitBounds(bounds); }, 60); // after the panel has its final size
   }
 
+  // Sign in / join with Strava or Google (shown only for the services that are set up)
+  function oauthButtons() {
+    if (!config.strava && !config.google) return '';
+    return `<div class="oauth">${config.strava ? '<button type="button" class="btn strava" id="os">Continue with Strava</button>' : ''}
+      ${config.google ? `<button type="button" class="btn google" id="og"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.5-9.5 6.5-16.2z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.2 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-2.9.7-4.3V14H4.5C3 17 2 20.4 2 24s1 7 2.5 10l7.3-5.7z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.5 2 8.1 6.8 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>Continue with Google</button>` : ''}
+      </div><p class="or"><span>or use your email</span></p>`;
+  }
+  function bindOauth() {
+    $('#os') && ($('#os').onclick = () => API.stravaSignIn());
+    $('#og') && ($('#og').onclick = () => API.googleSignIn());
+  }
+
   // ---- views ----
   const views = {
     async ''() {
@@ -165,6 +180,7 @@
     async 'join'() {
       if (person) return go('me');
       main.innerHTML = `<div class="wrap"><h2>Join the challenge</h2>
+        <div style="max-width:400px">${oauthButtons()}</div>
         <form class="stack" id="f">
           <label>Your name<input type="text" name="name" autocomplete="name" required></label>
           <label>Email<input type="email" name="email" autocomplete="email" required></label>
@@ -172,6 +188,7 @@
           <p class="error" id="err"></p>
           <div class="actions"><button class="btn">Sign me up</button><a class="small muted" href="#signin">Already signed up?</a></div>
         </form></div>`;
+      bindOauth();
       $('#f').onsubmit = async (e) => {
         e.preventDefault(); const f = e.target;
         try { person = await API.join({ name: f.name.value, email: f.email.value, onLeaderboard: f.board.checked }); renderNav(); go('me'); }
@@ -180,10 +197,14 @@
     },
 
     async 'signin'() {
+      const failed = new URLSearchParams(location.search).get('google') === 'failed' || ['failed', 'scope'].includes(new URLSearchParams(location.search).get('strava'));
       main.innerHTML = `<div class="wrap"><h2>Sign in</h2>
-        <p class="muted">We’ll email you a link. No password needed.</p>
+        ${failed ? '<p class="error" style="margin:-6px 0 18px">That didn’t work. Try again.</p>' : ''}
+        <div style="max-width:400px">${oauthButtons()}</div>
+        <p class="muted">${config.strava || config.google ? '' : 'We’ll email you a link. No password needed.'}</p>
         <form class="stack" id="f"><label>Email<input type="email" name="email" required></label>
         <div class="actions"><button class="btn">Email me a link</button></div></form></div>`;
+      bindOauth();
       $('#f').onsubmit = async (e) => {
         e.preventDefault(); await API.login(e.target.email.value).catch(() => {});
         main.querySelector('.wrap').innerHTML = `<h2>Check your email</h2><p class="muted">If that address is signed up, a sign-in link is on its way.</p>`;
@@ -204,6 +225,8 @@
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
         ${p.stravaAvailable || p.strava ? '<p class="small muted" style="margin-top:8px;font-size:12px">Powered by Strava</p>' : ''}
+        ${p.needsEmail ? `<form class="addemail" id="ae"><label>Add your email so we can send you challenge updates and sign-in links
+          <span class="row"><input type="email" name="email" required placeholder="you@example.com"><button class="btn ghost">Save</button></span></label><p class="error" id="aee"></p></form>` : ''}
         <div class="panel"><h3>Your outings</h3>${p.entries.length > 0 && new Set(p.entries.map((e) => e.kind)).size > 1 ? chips([['', 'All', fmt(p.miles, 1)],
           ...KINDS.filter(([k]) => p.entries.some((e) => e.kind === k)).map(([k, l]) => [k, l, fmt(p.entries.filter((e) => e.kind === k).reduce((a, e) => a + e.park_miles, 0), 1)])], '') : ''}
         ${p.entries.length ? `<table class="outings">${p.entries.map((e) => `<tr data-kind="${e.kind}" ${e.has_route ? `class="open" data-route="${e.id}" tabindex="0"` : ''}>
@@ -217,6 +240,8 @@
       requestAnimationFrame(() => { $('.bar i').style.width = pct + '%'; });
       $('#sc') && ($('#sc').onclick = () => API.stravaConnect());
       $('#sd') && ($('#sd').onclick = async () => { person = await API.stravaDisconnect(); views['me'](); });
+      $('#ae') && ($('#ae').onsubmit = async (e) => { e.preventDefault();
+        try { person = await API.settings({ email: e.target.email.value }); views['me'](); } catch (x) { $('#aee').textContent = x.message; } });
       $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
       $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
       main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (ev) => { ev.stopPropagation(); person = await API.remove(+b.dataset.del); views['me'](); }));
@@ -315,5 +340,5 @@
   async function render() { const v = views[route()] || views['']; document.body.classList.toggle('home', !route()); renderNav(); window.scrollTo(0, 0); await v(); }
 
   window.addEventListener('hashchange', render);
-  loadMe().then(render);
+  Promise.all([API.config ? API.config().then((c) => (config = c)).catch(() => {}) : null, loadMe()]).then(render);
 })();

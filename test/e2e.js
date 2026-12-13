@@ -21,7 +21,9 @@ const mock = http.createServer((req, res) => {
   const send = (o, s = 200) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
   let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/oauth/token') return send({ access_token: 'A', refresh_token: 'R', expires_at: Date.now() / 1000 + 3600, athlete: { id: 777 } });
+    if (u.pathname === '/oauth/token') return send({ access_token: 'A', refresh_token: 'R', expires_at: Date.now() / 1000 + 3600, athlete: { id: 777, firstname: 'Pat', lastname: 'Rider' } });
+    if (u.pathname === '/google/token') return send({ access_token: 'G' });
+    if (u.pathname === '/google/userinfo') return send({ email: 'Ciara@Gmail.com', email_verified: true, name: 'Ciara A' });
     if (u.pathname === '/oauth/deauthorize') { deauthed = true; return send({}); }
     if (u.pathname === '/api/v3/athlete/activities') return send(u.searchParams.get('page') === '1' ? [
       { id: 1, sport_type: 'Run', start_date: '2027-02-01T15:00:00Z', start_date_local: '2027-02-01T09:00:00Z' },
@@ -36,7 +38,8 @@ const mock = http.createServer((req, res) => {
 
 process.env.DB_PATH = path.join(__dirname, 'test.sqlite');
 for (const f of ['', '-wal', '-shm']) try { fs.unlinkSync(process.env.DB_PATH + f); } catch {}
-Object.assign(process.env, { STRAVA_CLIENT_ID: '1', STRAVA_CLIENT_SECRET: 's', STRAVA_API_BASE: 'http://localhost:4001', ADMIN_KEY: 'k', PORT: '3999', BASE_URL: 'http://localhost:3999' });
+Object.assign(process.env, { GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 'gs', GOOGLE_AUTH_URL: 'http://localhost:4001/google/auth',
+  GOOGLE_TOKEN_URL: 'http://localhost:4001/google/token', GOOGLE_USERINFO_URL: 'http://localhost:4001/google/userinfo', STRAVA_CLIENT_ID: '1', STRAVA_CLIENT_SECRET: 's', STRAVA_API_BASE: 'http://localhost:4001', ADMIN_KEY: 'k', PORT: '3999', BASE_URL: 'http://localhost:3999' });
 const { app } = require('../server');
 const { measure } = require('../shared/parkmiles');
 const PARKS = require('../shared/boundary');
@@ -45,7 +48,12 @@ const B = 'http://localhost:3999';
 let cookie = '';
 const req = async (m, p, body, extra = {}) => {
   const r = await fetch(B + p, { method: m, redirect: 'manual', headers: { cookie, ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) }, body: body instanceof FormData ? body : body && JSON.stringify(body), ...extra });
-  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  for (const sc of r.headers.getSetCookie ? r.headers.getSetCookie() : []) {
+    const [kv] = sc.split(';'); const [k, v] = kv.split('=');
+    const jar = Object.fromEntries(cookie.split('; ').filter(Boolean).map((x) => x.split('=')));
+    if (v === '' || /Expires=Thu, 01 Jan 1970/.test(sc)) delete jar[k]; else jar[k] = v;
+    cookie = Object.entries(jar).map(([a, b]) => `${a}=${b}`).join('; ');
+  }
   return { status: r.status, loc: r.headers.get('location'), json: (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.text() };
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -129,6 +137,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // deauthorize via webhook wipes strava data
   await req('POST', '/strava/webhook', { object_type: 'athlete', aspect_type: 'update', object_id: 777, owner_id: 777, updates: { authorized: 'false' } }); await sleep(100);
   r = await req('GET', '/api/me'); assert(!r.json.strava); assert.strictEqual(r.json.entries.filter((e) => e.source === 'strava').length, 0);
+
+  // Sign in with Strava while signed out: athlete 777 is no longer linked, so a new account is made and synced
+  { const saved = cookie; cookie = '';
+    r = await req('GET', '/strava/connect'); const st = new URL(r.loc).searchParams.get('state');
+    r = await req('GET', `/strava/callback?code=x&scope=read,activity:read_all&state=bogus`); assert(r.loc.includes('strava=failed'), 'bad state rejected');
+    r = await req('GET', '/strava/connect'); const st2 = new URL(r.loc).searchParams.get('state');
+    r = await req('GET', `/strava/callback?code=x&scope=read,activity:read_all&state=${st2}`); assert.strictEqual(r.loc, '/?strava=connected#me');
+    await sleep(300);
+    let mine = (await req('GET', '/api/me')).json; assert.strictEqual(mine.name, 'Pat Rider'); assert(mine.strava && mine.needsEmail && mine.email === null);
+    r = await req('POST', '/api/me', { email: 'pat@test.dev' }); assert.strictEqual(r.json.email, 'pat@test.dev'); assert(!r.json.needsEmail);
+    // signing in with Strava again (fresh browser) returns to the same account
+    cookie = ''; r = await req('GET', '/strava/connect'); const st3 = new URL(r.loc).searchParams.get('state');
+    r = await req('GET', `/strava/callback?code=x&scope=read,activity:read_all&state=${st3}`); assert.strictEqual(r.loc, '/#me');
+    assert.strictEqual((await req('GET', '/api/me')).json.email, 'pat@test.dev');
+    // Google: new person by email, then the same person again
+    cookie = ''; r = await req('GET', '/signin/google'); console.log('google loc', r.status, r.loc); assert(r.loc.startsWith('http://localhost:4001/google/auth'));
+    const gs = new URL(r.loc).searchParams.get('state');
+    r = await req('GET', `/signin/google/callback?code=c&state=${gs}`); assert.strictEqual(r.loc, '/#me');
+    mine = (await req('GET', '/api/me')).json; assert.strictEqual(mine.email, 'ciara@gmail.com'); assert.strictEqual(mine.name, 'Ciara A');
+    cookie = ''; r = await req('GET', '/signin/google'); const gs2 = new URL(r.loc).searchParams.get('state');
+    r = await req('GET', `/signin/google/callback?code=c&state=${gs2}`);
+    const people = (await req('GET', '/api/community')).json.people; console.log('people after oauth sign-ins:', people);
+    cookie = saved; }
 
   r = await req('GET', '/admin/export.csv?key=k'); console.log(r.json);
   console.log('\nALL TESTS PASSED');
