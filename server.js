@@ -79,6 +79,8 @@ const q = {
 };
 
 const kinds = ['walk', 'run', 'ride', 'horse', 'other']; // walks and hikes count as one type
+const normKind = (k) => (k === 'hike' ? 'walk' : k);
+db.exec("UPDATE entries SET kind = 'walk' WHERE kind = 'hike'"); // older entries
 const round1 = (n) => Math.round(n * 10) / 10;
 const inWindow = (d) => d >= cfg.start && d <= cfg.end;
 const uploadDateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && (cfg.testAnyDate || inWindow(d));
@@ -112,7 +114,7 @@ app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.
 
 // Community totals (aggregate only) + opt-in leaderboard
 app.get('/api/community', (req, res) => {
-  const kind = kinds.includes(req.query.kind) ? req.query.kind : null;
+  const kind = kinds.includes(normKind(req.query.kind)) ? normKind(req.query.kind) : null;
   const agg = db.prepare(`SELECT (SELECT COUNT(*) FROM people) AS people, COALESCE(SUM(park_miles),0) AS miles FROM entries`).get();
   const finishers = db.prepare(`SELECT COUNT(*) AS n FROM (SELECT person_id FROM entries GROUP BY person_id HAVING SUM(park_miles) >= ?)`).get(cfg.goalMiles).n;
   const sourceFilter = cfg.leaderboardIncludesStrava ? '' : "AND e.source != 'strava'";
@@ -176,7 +178,7 @@ app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
     if (name.endsWith('.fit')) ({ track, kind: fileKind } = await parseFit(req.file.buffer));
     else { const text = req.file.buffer.toString('utf8'); track = parseGpx(text); fileKind = gpxActivityType(text); }
     // The type written in the file wins; the dropdown is only used when the file doesn't say.
-    const kind = fileKind || (kinds.includes(req.body.kind) ? req.body.kind : 'other');
+    const kind = fileKind || (kinds.includes(normKind(req.body.kind)) ? normKind(req.body.kind) : 'other');
     if (track.length < 2) return res.status(400).json({ error: 'We couldn’t find a GPS track in that file.' });
     const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : String(req.body.date || '').slice(0, 10);
     if (!uploadDateOk(date)) return res.status(400).json({ error: `Only activities from ${cfg.start} to ${cfg.end} count.` });
