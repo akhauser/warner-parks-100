@@ -612,6 +612,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
         const toggle = async () => {
           const next = tr.nextElementSibling;
           if (next && next.classList.contains('detail')) { next.remove(); tr.classList.remove('shown'); return; }
+          // Only one map open at a time: close any other.
+          main.querySelectorAll('tr.detail').forEach((d) => { d.previousElementSibling.classList.remove('shown'); d.remove(); });
           tr.classList.add('shown');
           const d = document.createElement('tr'); d.className = 'detail';
           d.innerHTML = '<td colspan="4"><div class="routemap"><p class="muted small" style="padding:16px">Loading route…</p></div><p class="small muted cap"></p></td>';
