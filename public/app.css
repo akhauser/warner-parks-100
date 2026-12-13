@@ -117,4 +117,11 @@ tr.detail td { padding: 4px 0 22px; }
 .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1f7a3a; }
 .key.out { border-top: 3px dashed #4a4a46; }
 @media (max-width: 600px) { .routemap { height: 280px; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.chips button { font: 500 14px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; min-height: 36px; cursor: pointer; }
+.chips button span { margin-left: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chips button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chips button.on span { color: inherit; opacity: .7; }
+tr[hidden] { display: none; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }

@@ -9,9 +9,12 @@
   const fail = (m) => Promise.reject(new Error(m));
 
   window.WP100_API = {
-    community: async () => {
-      const mine = person && person.onLeaderboard ? [[person.name, view().miles]] : [];
-      const board = sample.concat(mine.filter((r) => r[1] > 0)).sort((a, b) => b[1] - a[1]).map(([name, miles]) => ({ name, miles }));
+    community: async (kind) => {
+      const share = { walk: 0.2, run: 0.35, ride: 0.3, hike: 0.12, horse: 0.03 };
+      const myMiles = !person ? 0 : kind ? person.entries.filter((e) => e.kind === kind).reduce((a, e) => a + e.park_miles, 0) : view().miles;
+      const mine = person && person.onLeaderboard ? [[person.name, round1(myMiles)]] : [];
+      const scaled = kind ? sample.map(([n, m], i) => [n, round1(m * share[kind] * (0.6 + ((i * 37) % 9) / 10))]) : sample;
+      const board = scaled.concat(mine.filter((r) => r[1] > 0)).sort((a, b) => b[1] - a[1]).map(([name, miles]) => ({ name, miles }));
       return { people: 214 + (person ? 1 : 0), miles: 3812 + Math.round(person ? view().miles : 0), finishers: 6, leaderboard: board, goal, leaderboardNote: null };
     },
     me: async () => (person ? view() : fail('Please sign in.')),

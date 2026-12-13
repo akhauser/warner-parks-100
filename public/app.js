@@ -3,6 +3,10 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const main = $('main');
+  const KINDS = [['walk', 'Walk'], ['run', 'Run'], ['ride', 'Ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']];
+  const kindLabel = (k) => (KINDS.find((x) => x[0] === k) || [k, k])[1];
+  const chips = (items, on) => `<div class="chips" role="tablist">${items.map(([k, label, extra]) =>
+    `<button type="button" role="tab" data-k="${k}" class="${k === on ? 'on' : ''}">${label}${extra != null ? `<span>${extra}</span>` : ''}</button>`).join('')}</div>`;
 
   // ---- API (the prototype swaps in an in-browser version) ----
   async function call(method, url, body) {
@@ -15,7 +19,7 @@
     return data;
   }
   const API = window.WP100_API || {
-    community: () => call('GET', '/api/community'),
+    community: (kind) => call('GET', '/api/community' + (kind ? '?kind=' + kind : '')),
     me: () => call('GET', '/api/me'),
     join: (b) => call('POST', '/api/join', b),
     login: (email) => call('POST', '/api/login', { email }),
@@ -162,9 +166,11 @@
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
         ${p.stravaAvailable || p.strava ? '<p class="small muted" style="margin-top:8px;font-size:12px">Powered by Strava</p>' : ''}
-        <div class="panel"><h3>Your outings</h3>${p.entries.length ? `<table class="outings">${p.entries.map((e) => `<tr ${e.has_route ? `class="open" data-route="${e.id}" tabindex="0"` : ''}>
+        <div class="panel"><h3>Your outings</h3>${p.entries.length > 0 && new Set(p.entries.map((e) => e.kind)).size > 1 ? chips([['', 'All', fmt(p.miles, 1)],
+          ...KINDS.filter(([k]) => p.entries.some((e) => e.kind === k)).map(([k, l]) => [k, l, fmt(p.entries.filter((e) => e.kind === k).reduce((a, e) => a + e.park_miles, 0), 1)])], '') : ''}
+        ${p.entries.length ? `<table class="outings">${p.entries.map((e) => `<tr data-kind="${e.kind}" ${e.has_route ? `class="open" data-route="${e.id}" tabindex="0"` : ''}>
           <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-          <td>${e.kind[0].toUpperCase() + e.kind.slice(1)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
+          <td>${kindLabel(e.kind)}<span class="tag">${{ strava: 'Strava', upload: 'GPS file', manual: 'logged' }[e.source]}${e.flagged ? ' · under review' : ''}</span></td>
           <td class="num">${fmt(e.park_miles, 1)} mi${e.has_route ? '<span class="chev">›</span>' : ''}</td>
           <td class="num" style="width:3em">${e.source !== 'strava' ? `<button class="link small" data-del="${e.id}" aria-label="Remove">✕</button>` : ''}</td></tr>`).join('')}</table>`
           : '<p class="muted">Nothing yet. Your first trip to the parks will show up here.</p>'}</div>
@@ -176,6 +182,11 @@
       $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
       $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
       main.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (ev) => { ev.stopPropagation(); person = await API.remove(+b.dataset.del); views['me'](); }));
+      main.querySelectorAll('.panel .chips button').forEach((b) => (b.onclick = () => {
+        main.querySelectorAll('.panel .chips button').forEach((x) => x.classList.toggle('on', x === b));
+        main.querySelectorAll('tr.detail').forEach((d) => { d.previousElementSibling.classList.remove('shown'); d.remove(); });
+        main.querySelectorAll('table.outings tr[data-kind]').forEach((tr) => { tr.hidden = !!b.dataset.k && tr.dataset.kind !== b.dataset.k; });
+      }));
       main.querySelectorAll('tr[data-route]').forEach((tr) => {
         const toggle = async () => {
           const next = tr.nextElementSibling;
@@ -236,14 +247,16 @@
       panes.file();
     },
 
-    async 'board'() {
-      main.innerHTML = `<div class="wrap"><h2>Leaderboard</h2><div id="b" class="muted">Loading…</div></div>`;
-      const c = await API.community();
+    async 'board'(kind = '') {
+      main.innerHTML = `<div class="wrap"><h2>Leaderboard</h2>${chips([['', 'All'], ...KINDS.filter(([k]) => k !== 'other')], kind)}<div id="b" class="muted">Loading…</div></div>`;
+      main.querySelectorAll('.chips button').forEach((b) => (b.onclick = () => views['board'](b.dataset.k)));
+      const c = await API.community(kind || undefined);
       $('#b').className = '';
+      const unit = kind ? ` ${kindLabel(kind).toLowerCase()} miles` : ' mi';
       $('#b').innerHTML = c.leaderboard.length ? `<table>${c.leaderboard.map((r, i) => `<tr class="${person && r.name === person.name ? 'you' : ''}">
-          <td class="rank">${i + 1}</td><td>${esc(r.name)}${r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)} mi</td></tr>`).join('')}</table>
+          <td class="rank">${i + 1}</td><td>${esc(r.name)}${!kind && r.miles >= c.goal ? '<span class="tag">finished</span>' : ''}</td><td class="num">${fmt(r.miles, 1)}${unit}</td></tr>`).join('')}</table>
         ${c.leaderboardNote ? `<p class="small muted" style="margin-top:18px">${c.leaderboardNote}</p>` : ''}`
-        : '<p class="muted">No miles yet. Be the first.</p>';
+        : `<p class="muted">${kind ? 'No ' + kindLabel(kind).toLowerCase() + ' miles yet.' : 'No miles yet. Be the first.'}</p>`;
     },
   };
 

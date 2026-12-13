@@ -52,10 +52,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   // geometry sanity
-  const m = measure(track(T0), PARKS);
+  const m = measure(track(T0), PARKS, null);
   console.log('synthetic track: total %s mi, in park %s mi, max %s mph', m.totalMiles.toFixed(2), m.parkMiles.toFixed(2), m.maxMph.toFixed(1));
   assert(m.parkMiles > 0.9 && m.parkMiles < m.totalMiles - 0.5, 'in-park should be a portion of the total');
   assert.strictEqual(measure([{ lat: 36.16, lng: -86.78 }, { lat: 36.161, lng: -86.78 }], PARKS).parkMiles, 0, 'downtown is not in the park');
+  // A road running along the north leg of the track: riding on it shouldn't count.
+  const road = [[36.0595, -86.885], [36.0725, -86.885]];
+  const withRoad = measure(track(T0), PARKS, [road]);
+  console.log('with an excluded road on the north leg: in park %s mi (was %s)', withRoad.parkMiles.toFixed(2), m.parkMiles.toFixed(2));
+  assert(withRoad.parkMiles < m.parkMiles - 0.7, 'miles on an excluded road are not counted');
+  const beside = measure(track(T0).map((p) => ({ ...p, lng: p.lng + 0.0004 })), PARKS, [road]); // ~36 m east of the road
+  assert(beside.parkMiles > m.parkMiles - 0.2, 'a trail 36 m from the road still counts');
 
   let r = await req('POST', '/api/join', { name: 'Drew H', email: 'drew@example.com' });
   assert.strictEqual(r.status, 200); assert(cookie);
@@ -92,6 +99,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(r.json.route.length > 3 && r.json.route.some((p) => p[2] === 1) && r.json.route.some((p) => p[2] === 0), 'upload route has in and out parts');
   console.log('upload route: %d points (from 122), %s of %s mi', r.json.route.length, r.json.parkMiles, r.json.totalMiles);
   r = await req('GET', `/api/entries/${sv.id}/route`); assert.strictEqual(r.json.name, 'Morning Run'); assert(r.json.route.length > 3);
+
+  // leaderboard by activity type
+  r = await req('GET', '/api/community?kind=run'); assert.strictEqual(r.json.kind, 'run'); assert(r.json.leaderboard.length === 1);
+  r = await req('GET', '/api/community?kind=horse'); assert.strictEqual(r.json.leaderboard.length, 0);
+  r = await req('GET', '/api/community?kind=bogus'); assert.strictEqual(r.json.kind, null);
 
   // community + leaderboard hides strava miles by default
   r = await req('GET', '/api/community');

@@ -3,7 +3,8 @@
 (function (root) {
   const R = 6371008.8; // earth radius, m
   const M_PER_MI = 1609.344;
-  const EDGE_TOLERANCE_M = 25;   // a point this close to the boundary counts as inside (GPS drift)
+  const EDGE_TOLERANCE_M = 10;   // a point this close outside the boundary still counts (GPS drift)
+  const ROAD_BUFFER_M = 18;      // a point this close to an excluded road never counts
   const MAX_GAP_M = 400;         // a jump longer than this between points is a pause/teleport, not movement
   const toRad = (d) => (d * Math.PI) / 180;
 
@@ -53,17 +54,31 @@
     return false;
   }
 
-  function makeChecker(parks) {
+  // Excluded roads: [[ [lat,lng], ... ], ...] -> rings in [lng,lat] form so nearEdge() can measure distance to them.
+  function prepareRoads(roads) {
+    if (!roads || !roads.length) return null;
+    return roads.map((line) => line.map(([lat, lng]) => [lng, lat]));
+  }
+
+  function makeChecker(parks, roads) {
     const { rings, box } = prepare(parks);
+    const roadLines = prepareRoads(roads === undefined ? defaultRoads() : roads);
     return function isInside(p) {
       if (p.lng < box[0] || p.lat < box[1] || p.lng > box[2] || p.lat > box[3]) return false;
-      return inRings(p.lng, p.lat, rings) || nearEdge(p.lng, p.lat, rings, EDGE_TOLERANCE_M);
+      if (!(inRings(p.lng, p.lat, rings) || nearEdge(p.lng, p.lat, rings, EDGE_TOLERANCE_M))) return false;
+      return !(roadLines && nearEdge(p.lng, p.lat, roadLines, ROAD_BUFFER_M));
     };
   }
 
+  function defaultRoads() {
+    if (typeof root !== 'undefined' && root.EXCLUDED_ROADS) return root.EXCLUDED_ROADS;
+    if (typeof require === 'function') { try { return require('./roads'); } catch (e) { return null; } }
+    return null;
+  }
+
   // Returns { totalMiles, parkMiles, maxMph, inPark: [bool per point] }
-  function measure(track, parks) {
-    const isInside = makeChecker(parks);
+  function measure(track, parks, roads) {
+    const isInside = makeChecker(parks, roads);
     const inPark = track.map(isInside);
     let total = 0, park = 0, maxMph = 0;
     for (let i = 1; i < track.length; i++) {

@@ -112,13 +112,14 @@ app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.
 
 // Community totals (aggregate only) + opt-in leaderboard
 app.get('/api/community', (req, res) => {
+  const kind = kinds.includes(req.query.kind) ? req.query.kind : null;
   const agg = db.prepare(`SELECT (SELECT COUNT(*) FROM people) AS people, COALESCE(SUM(park_miles),0) AS miles FROM entries`).get();
   const finishers = db.prepare(`SELECT COUNT(*) AS n FROM (SELECT person_id FROM entries GROUP BY person_id HAVING SUM(park_miles) >= ?)`).get(cfg.goalMiles).n;
   const sourceFilter = cfg.leaderboardIncludesStrava ? '' : "AND e.source != 'strava'";
   const board = db.prepare(`SELECT p.name, SUM(e.park_miles) AS miles FROM people p JOIN entries e ON e.person_id = p.id
-    WHERE p.on_leaderboard = 1 ${sourceFilter} GROUP BY p.id ORDER BY miles DESC LIMIT 100`).all()
+    WHERE p.on_leaderboard = 1 ${sourceFilter} ${kind ? 'AND e.kind = @kind' : ''} GROUP BY p.id ORDER BY miles DESC LIMIT 100`).all(...(kind ? [{ kind }] : []))
     .map((r) => ({ name: r.name, miles: round1(r.miles) }));
-  res.json({ people: agg.people, miles: Math.round(agg.miles), finishers, leaderboard: board, goal: cfg.goalMiles,
+  res.json({ people: agg.people, miles: Math.round(agg.miles), finishers, leaderboard: board, goal: cfg.goalMiles, kind,
     leaderboardNote: cfg.leaderboardIncludesStrava ? null : 'Miles synced from Strava count toward your total but aren’t shown here.' });
 });
 
@@ -218,26 +219,9 @@ app.get('/api/entries/:id/route', requireMe, async (req, res) => {
   } catch (x) { console.error(x); res.status(502).json({ error: 'Couldn’t load the route right now.' }); }
 });
 
-// Douglas-Peucker to ~5 m, keeping every point where the in-park flag changes.
-function simplifyRoute(track, inPark, tolM = 5) {
-  const n = track.length; if (n < 3) return track.map((p, i) => [+p.lat.toFixed(5), +p.lng.toFixed(5), inPark[i] ? 1 : 0]);
-  const k = Math.cos((track[0].lat * Math.PI) / 180) * 111320;
-  const X = track.map((p) => p.lng * k), Y = track.map((p) => p.lat * 110540);
-  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
-  for (let i = 1; i < n; i++) if (inPark[i] !== inPark[i - 1]) keep[i - 1] = keep[i] = 1;
-  const stack = [[0, n - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop(); if (b - a < 2) continue;
-    const dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy);
-    let md = 0, mi = -1;
-    for (let i = a + 1; i < b; i++) {
-      const d = L < 1e-6 ? Math.hypot(X[i] - X[a], Y[i] - Y[a]) : Math.abs(dy * X[i] - dx * Y[i] + X[b] * Y[a] - Y[b] * X[a]) / L;
-      if (d > md) { md = d; mi = i; }
-    }
-    if (md > tolM) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
-  }
-  const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push([+track[i].lat.toFixed(5), +track[i].lng.toFixed(5), inPark[i] ? 1 : 0]);
-  return out;
+// The full GPS route, every point, with its in-park flag.
+function simplifyRoute(track, inPark) {
+  return track.map((p, i) => [+p.lat.toFixed(6), +p.lng.toFixed(6), inPark[i] ? 1 : 0]);
 }
 
 app.delete('/api/entries/:id', requireMe, (req, res) => {

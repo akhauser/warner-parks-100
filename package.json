@@ -7,7 +7,7 @@
     "start": "node server.js",
     "test": "node test/e2e.js",
     "prototype": "node build-prototype.js",
-    "postinstall": "node scripts/fetch-logo.js"
+    "postinstall": "node scripts/fetch-logo.js && node scripts/fetch-roads.js"
   },
   "keywords": [],
   "author": "",
