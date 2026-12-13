@@ -21,6 +21,7 @@
 html, body { margin: 0; background: var(--paper); color: var(--ink); overflow-x: clip; }
 html:has(body.home) { background: var(--deep); }
 body.home { background: var(--deep); color: #eef3ec; --muted: #b3cdb9; --line: rgba(238,241,234,.18); }
+body.home .mark { visibility: hidden; } /* the home page has its own big title */
 body.home .btn { background: #eef1ea; color: var(--deep); }
 body.home .btn:hover { background: #fff; }
 body.home .btn.ghost { background: transparent; color: #eef1ea; box-shadow: inset 0 0 0 1px rgba(238,241,234,.4); }
@@ -33,7 +34,7 @@ a { color: inherit; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
 
 header.top { display: flex; justify-content: space-between; align-items: baseline; padding: 28px 0 0; }
-.mark { font-family: var(--serif); font-weight: 500; font-size: 18px; text-decoration: none; letter-spacing: .01em; }
+.mark { font-family: var(--serif); font-weight: 500; font-size: 17px; text-decoration: none; letter-spacing: .01em; }
 .mark b { font-weight: 500; }
 nav a { margin-left: 22px; font-size: 14px; color: var(--muted); text-decoration: none; }
 nav a:hover, nav a.on { color: var(--ink); }
