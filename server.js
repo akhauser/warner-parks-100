@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS login_links (token TEXT PRIMARY KEY, person_id INTEGE
 // Uploaded files keep a simplified route (shown only to their owner). Strava routes are never stored:
 // they're fetched from Strava when the owner opens the activity.
 if (!db.prepare("SELECT 1 FROM pragma_table_info('entries') WHERE name='route'").get()) db.exec('ALTER TABLE entries ADD COLUMN route TEXT');
+// Test accounts (any @example.com email) stay in the database for checks but never count in public numbers.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('people') WHERE name='test'").get()) db.exec('ALTER TABLE people ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
+db.exec("UPDATE people SET test = 1 WHERE email LIKE '%@example.com'");
 
 const q = {
   personBySession: db.prepare('SELECT * FROM people WHERE session = ?'),
@@ -115,11 +118,13 @@ app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.
 // Community totals (aggregate only) + opt-in leaderboard
 app.get('/api/community', (req, res) => {
   const kind = kinds.includes(normKind(req.query.kind)) ? normKind(req.query.kind) : null;
-  const agg = db.prepare(`SELECT (SELECT COUNT(*) FROM people) AS people, COALESCE(SUM(park_miles),0) AS miles FROM entries`).get();
-  const finishers = db.prepare(`SELECT COUNT(*) AS n FROM (SELECT person_id FROM entries GROUP BY person_id HAVING SUM(park_miles) >= ?)`).get(cfg.goalMiles).n;
+  const agg = db.prepare(`SELECT (SELECT COUNT(*) FROM people WHERE test = 0) AS people,
+    (SELECT COALESCE(SUM(e.park_miles),0) FROM entries e JOIN people p ON p.id = e.person_id WHERE p.test = 0) AS miles`).get();
+  const finishers = db.prepare(`SELECT COUNT(*) AS n FROM (SELECT e.person_id FROM entries e JOIN people p ON p.id = e.person_id
+    WHERE p.test = 0 GROUP BY e.person_id HAVING SUM(e.park_miles) >= ?)`).get(cfg.goalMiles).n;
   const sourceFilter = cfg.leaderboardIncludesStrava ? '' : "AND e.source != 'strava'";
   const board = db.prepare(`SELECT p.name, SUM(e.park_miles) AS miles FROM people p JOIN entries e ON e.person_id = p.id
-    WHERE p.on_leaderboard = 1 ${sourceFilter} ${kind ? 'AND e.kind = @kind' : ''} GROUP BY p.id ORDER BY miles DESC LIMIT 100`).all(...(kind ? [{ kind }] : []))
+    WHERE p.on_leaderboard = 1 AND p.test = 0 ${sourceFilter} ${kind ? 'AND e.kind = @kind' : ''} GROUP BY p.id ORDER BY miles DESC LIMIT 100`).all(...(kind ? [{ kind }] : []))
     .map((r) => ({ name: r.name, miles: round1(r.miles) }));
   res.json({ people: agg.people, miles: Math.round(agg.miles), finishers, leaderboard: board, goal: cfg.goalMiles, kind,
     leaderboardNote: cfg.leaderboardIncludesStrava ? null : 'Miles synced from Strava count toward your total but aren’t shown here.' });
@@ -132,6 +137,7 @@ app.post('/api/join', (req, res) => {
   if (q.personByEmail.get(email)) return res.status(409).json({ error: 'That email is already signed up. Use “Sign in” and we’ll email you a link.' });
   const session = crypto.randomBytes(24).toString('hex');
   q.insertPerson.run(name, email, session, req.body.onLeaderboard === false ? 0 : 1);
+  if (email.endsWith('@example.com')) db.prepare('UPDATE people SET test = 1 WHERE email = ?').run(email);
   res.cookie(COOKIE, session, cookieOpts).json(publicPerson(q.personBySession.get(session)));
 });
 

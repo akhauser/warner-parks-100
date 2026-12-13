@@ -64,9 +64,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const beside = measure(track(T0).map((p) => ({ ...p, lng: p.lng + 0.0004 })), PARKS, [road]); // ~36 m east of the road
   assert(beside.parkMiles > m.parkMiles - 0.2, 'a trail 36 m from the road still counts');
 
-  let r = await req('POST', '/api/join', { name: 'Drew H', email: 'drew@example.com' });
+  let r = await req('POST', '/api/join', { name: 'Drew H', email: 'drew@test.dev' });
   assert.strictEqual(r.status, 200); assert(cookie);
-  r = await req('POST', '/api/join', { name: 'Dup', email: 'DREW@example.com' }); assert.strictEqual(r.status, 409);
+  r = await req('POST', '/api/join', { name: 'Dup', email: 'DREW@test.dev' }); assert.strictEqual(r.status, 409);
 
   const fd = () => { const f = new FormData(); f.append('file', new Blob([gpx(track(T0))]), 'run.gpx'); f.append('kind', 'run'); return f; };
   r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 200, JSON.stringify(r.json));
@@ -113,6 +113,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await req('GET', '/api/community?kind=run'); assert.strictEqual(r.json.kind, 'run'); assert(r.json.leaderboard.length === 1);
   r = await req('GET', '/api/community?kind=horse'); assert.strictEqual(r.json.leaderboard.length, 0);
   r = await req('GET', '/api/community?kind=bogus'); assert.strictEqual(r.json.kind, null);
+
+  // test accounts (@example.com) don't count
+  { const saved = cookie; cookie = '';
+    await req('POST', '/api/join', { name: 'Dummy', email: 'dummy@example.com' });
+    const c2 = (await req('GET', '/api/community')).json; assert.strictEqual(c2.people, 1, 'test account not counted');
+    cookie = saved; }
 
   // community + leaderboard hides strava miles by default
   r = await req('GET', '/api/community');
