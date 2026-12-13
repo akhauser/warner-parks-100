@@ -172,6 +172,7 @@
           <li>Walk, run, or bike 100 miles inside Warner Parks.</li>
           <li>Go any time from January 1 to December 31, 2027.</li>
           <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
+          <li>Only miles inside the park boundaries count. It is okay for an activity to extend beyond the park boundaries, but the distance outside the park will not be included.</li>
           <li>Roads that border or cut through the park don’t count.</li>
           <li>It’s free.</li>
         </ul>
