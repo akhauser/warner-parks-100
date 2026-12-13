@@ -176,15 +176,7 @@
           <li>It’s free.</li>
         </ul>
         <p style="margin:28px 0 44px"><a class="btn" href="#join">Sign up</a></p>
-        <h3 class="faqh">Questions</h3>
-        <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
-        <details><summary>Getting a GPS file out of your watch or app</summary>
-          <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
-          <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>
-          <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
-        <details><summary>No tracker?</summary><p>Every mile needs a GPS record so we can see it was inside the parks. Any free phone app that records your route works: Strava, Garmin, Apple Fitness, AllTrails and others.</p></details>
-        <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. Routes are only ever shown to you: for uploaded files we keep a simplified copy of the route, and Strava routes are loaded from Strava when you open them and never stored. Nobody else sees where you went.</p></details>
-        </div>`;
+      </div>`;
     },
 
     async 'join'() {
