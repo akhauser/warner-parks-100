@@ -125,7 +125,7 @@
     if (/horse|equestrian|riding_horse/.test(t)) return 'horse';
     if (/run|jog/.test(t)) return 'run';
     if (/cycl|bik|ride|mtb|gravel|velo/.test(t)) return 'ride';
-    if (/hik|trek|mountaineer/.test(t)) return 'hike';
+    if (/hik|trek|mountaineer/.test(t)) return 'walk'; // hikes and walks are one type
     if (/walk/.test(t)) return 'walk';
     return null;
   }

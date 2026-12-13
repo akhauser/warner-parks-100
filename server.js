@@ -78,7 +78,7 @@ const q = {
   totalFor: db.prepare('SELECT COALESCE(SUM(park_miles),0) AS miles FROM entries WHERE person_id = ?'),
 };
 
-const kinds = ['walk', 'run', 'ride', 'hike', 'horse', 'other'];
+const kinds = ['walk', 'run', 'ride', 'horse', 'other']; // walks and hikes count as one type
 const round1 = (n) => Math.round(n * 10) / 10;
 const inWindow = (d) => d >= cfg.start && d <= cfg.end;
 const uploadDateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && (cfg.testAnyDate || inWindow(d));
@@ -237,7 +237,7 @@ app.delete('/api/entries/:id', requireMe, (req, res) => {
 });
 
 // ---------- Strava ----------
-const STRAVA_TYPES = { Walk: 'walk', Hike: 'hike', Run: 'run', TrailRun: 'run', Ride: 'ride', MountainBikeRide: 'ride',
+const STRAVA_TYPES = { Walk: 'walk', Hike: 'walk', Run: 'run', TrailRun: 'run', Ride: 'ride', MountainBikeRide: 'ride',
   GravelRide: 'ride', EBikeRide: 'ride', EMountainBikeRide: 'ride', VirtualRide: null, VirtualRun: null };
 
 app.get('/strava/connect', (req, res) => {

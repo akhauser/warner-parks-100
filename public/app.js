@@ -3,7 +3,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const main = $('main');
-  const KINDS = [['walk', 'Walk'], ['run', 'Run'], ['ride', 'Ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']];
+  const KINDS = [['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Ride'], ['horse', 'Horseback'], ['other', 'Other']];
   const kindLabel = (k) => (KINDS.find((x) => x[0] === k) || [k, k])[1];
   const chips = (items, on) => `<div class="chips" role="tablist">${items.map(([k, label, extra]) =>
     `<button type="button" role="tab" data-k="${k}" class="${k === on ? 'on' : ''}">${label}${extra != null ? `<span>${extra}</span>` : ''}</button>`).join('')}</div>`;
@@ -211,7 +211,7 @@
       const today = new Date().toISOString().slice(0, 10);
       main.innerHTML = `<div class="wrap"><h2>Upload a GPS file</h2>
         <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
-      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const kindSel = (v) => `<select name="kind">${[['walk', 'Walk / Hike'], ['run', 'Run'], ['ride', 'Bike ride'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
       const panes = {
         file() {
           $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
@@ -234,7 +234,7 @@
             try {
               const r = await API.upload(file, $('#f').kind.value);
               person = r.me;
-              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', hike: 'hike', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
+              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
               $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${kname} were inside the parks. They’re added to your total.</p>
                 ${r.kindFromFile ? `<p class="small muted">Activity type read from the file: ${kindLabel(r.kind)}.</p>` : ''}
                 <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
