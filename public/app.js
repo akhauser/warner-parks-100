@@ -119,8 +119,12 @@
     if (!(await loadLeaflet())) { el.innerHTML = parkSvg({ track, inPark }); el.classList.add('svg'); return; }
     const map = L.map(el, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 });
     // A quiet base map, with everything outside the park washed out so the park stands out.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO' }).addTo(map);
+    // Esri's light gray canvas needs no API key; if its tiles fail, fall back to OpenStreetMap shown in grayscale.
+    const base = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, maxNativeZoom: 16, attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors' }).addTo(map);
+    let errs = 0;
+    base.on('tileerror', () => { if (++errs !== 4) return; map.removeLayer(base);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'gray-tiles', attribution: '© OpenStreetMap contributors' }).addTo(map).bringToBack(); });
     const P = window.WARNER_PARKS, parkRings = [];
     for (const k in P) for (const poly of P[k]) parkRings.push(poly[0].map(([x, y]) => [y, x]));
     const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
