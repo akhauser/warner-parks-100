@@ -28,13 +28,14 @@
     settings: async (b) => { Object.assign(person, b); return view(); },
     upload: async (file, kind) => {
       if (!/\.gpx$/i.test(file.name)) return fail('The prototype reads .gpx files. The live site also takes .fit.');
-      const track = ParkMiles.parseGpx(await file.text());
+      const text = await file.text(); const track = ParkMiles.parseGpx(text);
+      const fk = ParkMiles.gpxActivityType(text); if (fk) kind = fk;
       if (track.length < 2) return fail('We couldn’t find a GPS track in that file.');
       const r = ParkMiles.measure(track, WARNER_PARKS);
       const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : '2027-01-01';
       person.entries.push({ id: nextId++, source: 'upload', date, kind, park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > ParkMiles.MAX_MPH[kind],
         has_route: true, _route: track.map((p, i) => [p.lat, p.lng, r.inPark[i] ? 1 : 0]) });
-      return { added: round1(r.parkMiles), total: round1(r.totalMiles), me: view() };
+      return { added: round1(r.parkMiles), total: round1(r.totalMiles), kind, kindFromFile: !!fk, me: view() };
     },
     route: async (id) => {
       const e = person.entries.find((x) => x.id === id);

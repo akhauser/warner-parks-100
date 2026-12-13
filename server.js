@@ -8,7 +8,7 @@ const multer = require('multer');
 const Database = require('better-sqlite3');
 const FitParser = require('fit-file-parser').default;
 const PARKS = require('./shared/boundary');
-const { measure, parseGpx, MAX_MPH } = require('./shared/parkmiles');
+const { measure, parseGpx, MAX_MPH, kindFromLabel, gpxActivityType } = require('./shared/parkmiles');
 
 const cfg = {
   port: +process.env.PORT || 3000,
@@ -171,9 +171,12 @@ async function sendMail(to, subject, text) {
 app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Choose a .gpx or .fit file.' });
-    const kind = kinds.includes(req.body.kind) ? req.body.kind : 'other';
     const name = req.file.originalname.toLowerCase();
-    const track = name.endsWith('.fit') ? await parseFit(req.file.buffer) : parseGpx(req.file.buffer.toString('utf8'));
+    let track, fileKind = null;
+    if (name.endsWith('.fit')) ({ track, kind: fileKind } = await parseFit(req.file.buffer));
+    else { const text = req.file.buffer.toString('utf8'); track = parseGpx(text); fileKind = gpxActivityType(text); }
+    // The type written in the file wins; the dropdown is only used when the file doesn't say.
+    const kind = fileKind || (kinds.includes(req.body.kind) ? req.body.kind : 'other');
     if (track.length < 2) return res.status(400).json({ error: 'We couldn’t find a GPS track in that file.' });
     const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : String(req.body.date || '').slice(0, 10);
     if (!uploadDateOk(date)) return res.status(400).json({ error: `Only activities from ${cfg.start} to ${cfg.end} count.` });
@@ -185,7 +188,7 @@ app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
     q.upsertEntry.run({ person_id: req.person.id, source: 'upload', source_ref: startKey, date, kind,
       park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0,
       route: JSON.stringify(simplifyRoute(track, r.inPark)) });
-    res.json({ added: round1(r.parkMiles), total: round1(r.totalMiles), me: publicPerson(req.person) });
+    res.json({ added: round1(r.parkMiles), total: round1(r.totalMiles), kind, kindFromFile: !!fileKind, me: publicPerson(req.person) });
   } catch (e) { console.error(e); res.status(400).json({ error: 'That file couldn’t be read.' }); }
 });
 
@@ -193,8 +196,12 @@ function parseFit(buf) {
   return new Promise((resolve, reject) => {
     new FitParser({ force: true, mode: 'list' }).parse(buf, (err, data) => {
       if (err) return reject(err);
-      resolve((data.records || []).filter((r) => r.position_lat != null && r.position_long != null)
-        .map((r) => ({ lat: r.position_lat, lng: r.position_long, t: r.timestamp ? +new Date(r.timestamp) : undefined })));
+      const s = (data.sessions || [])[0] || {};
+      resolve({
+        track: (data.records || []).filter((r) => r.position_lat != null && r.position_long != null)
+          .map((r) => ({ lat: r.position_lat, lng: r.position_long, t: r.timestamp ? +new Date(r.timestamp) : undefined })),
+        kind: kindFromLabel(s.sub_sport && s.sub_sport !== 'generic' && /trail|mountain|hik|walk/.test(s.sub_sport) ? `${s.sport} ${s.sub_sport}`.replace(/^running .*/, 'running') : s.sport),
+      });
     });
   });
 }

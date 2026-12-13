@@ -72,6 +72,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   console.log('upload: added %s of %s mi', r.json.added, r.json.total);
   r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 409, 'duplicate upload rejected');
+  // activity type inside the file beats the dropdown
+  const typed = (type, t0) => { const f = new FormData(); f.append('file', new Blob([gpx(track(t0)).replace('<trk>', `<trk><name>x</name><type>${type}</type>`)]), 'typed.gpx'); f.append('kind', 'walk'); return f; };
+  r = await req('POST', '/api/upload', typed('cycling', T0 + 864e5)); assert.strictEqual(r.json.kind, 'ride'); assert(r.json.kindFromFile);
+  r = await req('POST', '/api/upload', typed('9', T0 + 2 * 864e5)); assert.strictEqual(r.json.kind, 'run');
+  r = await req('POST', '/api/upload', typed('trail_running', T0 + 3 * 864e5)); assert.strictEqual(r.json.kind, 'run');
+  r = await req('POST', '/api/upload', typed('', T0 + 4 * 864e5)); assert.strictEqual(r.json.kind, 'walk', 'falls back to the dropdown'); assert(!r.json.kindFromFile);
+  for (const e of (await req('GET', '/api/me')).json.entries.filter((e) => e.date > '2027-03-04')) await req('DELETE', '/api/entries/' + e.id);
+  const { kindFromLabel } = require('../shared/parkmiles');
+  assert.deepStrictEqual(['Hiking', 'road_biking', 'walking', 'Horseback Riding', 'swimming', '1'].map(kindFromLabel), ['hike', 'ride', 'walk', 'horse', null, 'ride']);
 
   r = await req('POST', '/api/manual', { miles: 3.5, date: '2027-03-10', kind: 'walk' }); assert.strictEqual(r.status, 404, 'hand entry is disabled');
 

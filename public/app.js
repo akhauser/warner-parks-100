@@ -215,7 +215,7 @@
       const panes = {
         file() {
           $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
-            <label>Activity${kindSel('run')}</label>
+            <label>Activity${kindSel('run')}<span class="small muted" style="margin-top:2px">If your file says what kind of activity it was, we’ll use that.</span></label>
             <label class="drop" id="drop"><input type="file" accept=".gpx,.fit"><span id="dl">Drop a .gpx or .fit file here, or tap to choose one</span></label>
             ${window.WP100_SAMPLE_GPX ? '<button class="link small" id="sample" type="button" style="justify-self:start">No file handy? Try a sample ride</button>' : ''}
             <p class="error" id="err"></p></form><div class="result" id="res"></div>`;
@@ -225,13 +225,18 @@
             $('#err').textContent = ''; $('#dl').textContent = 'Measuring ' + file.name + '…';
             let preview = '';
             if (/\.gpx$/i.test(file.name) && window.ParkMiles) {
-              const track = ParkMiles.parseGpx(await file.text());
+              const text = await file.text();
+              const fk = ParkMiles.gpxActivityType(text);
+              if (fk) $('#f').kind.value = fk; // the file says what it was
+              const track = ParkMiles.parseGpx(text);
               if (track.length > 1) preview = parkSvg({ track, inPark: ParkMiles.measure(track, WARNER_PARKS).inPark });
             }
             try {
               const r = await API.upload(file, $('#f').kind.value);
               person = r.me;
-              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${$('#f').kind.selectedOptions[0].text.toLowerCase()} were inside the parks. They’re added to your total.</p>
+              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', hike: 'hike', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
+              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${kname} were inside the parks. They’re added to your total.</p>
+                ${r.kindFromFile ? `<p class="small muted">Activity type read from the file: ${kindLabel(r.kind)}.</p>` : ''}
                 <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
               $('#f').style.display = 'none';
               $('#again').onclick = panes.file;

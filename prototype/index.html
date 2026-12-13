@@ -276,7 +276,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
     return pts;
   }
 
-  const api = { measure, parseGpx, makeChecker, haversine, MAX_MPH, M_PER_MI };
+  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride | hike | horse, or null.
+  function kindFromLabel(label) {
+    if (label == null) return null;
+    const t = String(label).trim().toLowerCase();
+    if (!t) return null;
+    const STRAVA_CODES = { 1: 'ride', 9: 'run', 10: 'walk' }; // Strava's numeric GPX types
+    if (/^\d+$/.test(t)) return STRAVA_CODES[+t] || null;
+    if (/horse|equestrian|riding_horse/.test(t)) return 'horse';
+    if (/run|jog/.test(t)) return 'run';
+    if (/cycl|bik|ride|mtb|gravel|velo/.test(t)) return 'ride';
+    if (/hik|trek|mountaineer/.test(t)) return 'hike';
+    if (/walk/.test(t)) return 'walk';
+    return null;
+  }
+  function gpxActivityType(text) {
+    const trk = /<(?:\w+:)?trk\b[\s\S]*?<(?:\w+:)?trkseg/.exec(text); // the <type> that belongs to the track, before its points
+    const m = /<(?:\w+:)?type>\s*([^<]+?)\s*<\/(?:\w+:)?type>/.exec(trk ? trk[0] : text);
+    return kindFromLabel(m && m[1]);
+  }
+
+  const api = { measure, parseGpx, makeChecker, haversine, MAX_MPH, M_PER_MI, kindFromLabel, gpxActivityType };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkMiles = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -313,13 +333,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
     settings: async (b) => { Object.assign(person, b); return view(); },
     upload: async (file, kind) => {
       if (!/\.gpx$/i.test(file.name)) return fail('The prototype reads .gpx files. The live site also takes .fit.');
-      const track = ParkMiles.parseGpx(await file.text());
+      const text = await file.text(); const track = ParkMiles.parseGpx(text);
+      const fk = ParkMiles.gpxActivityType(text); if (fk) kind = fk;
       if (track.length < 2) return fail('We couldn’t find a GPS track in that file.');
       const r = ParkMiles.measure(track, WARNER_PARKS);
       const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : '2027-01-01';
       person.entries.push({ id: nextId++, source: 'upload', date, kind, park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > ParkMiles.MAX_MPH[kind],
         has_route: true, _route: track.map((p, i) => [p.lat, p.lng, r.inPark[i] ? 1 : 0]) });
-      return { added: round1(r.parkMiles), total: round1(r.totalMiles), me: view() };
+      return { added: round1(r.parkMiles), total: round1(r.totalMiles), kind, kindFromFile: !!fk, me: view() };
     },
     route: async (id) => {
       const e = person.entries.find((x) => x.id === id);
@@ -568,7 +589,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       const panes = {
         file() {
           $('#pane').innerHTML = `<form class="stack" id="f" style="max-width:460px">
-            <label>Activity${kindSel('run')}</label>
+            <label>Activity${kindSel('run')}<span class="small muted" style="margin-top:2px">If your file says what kind of activity it was, we’ll use that.</span></label>
             <label class="drop" id="drop"><input type="file" accept=".gpx,.fit"><span id="dl">Drop a .gpx or .fit file here, or tap to choose one</span></label>
             ${window.WP100_SAMPLE_GPX ? '<button class="link small" id="sample" type="button" style="justify-self:start">No file handy? Try a sample ride</button>' : ''}
             <p class="error" id="err"></p></form><div class="result" id="res"></div>`;
@@ -578,13 +599,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
             $('#err').textContent = ''; $('#dl').textContent = 'Measuring ' + file.name + '…';
             let preview = '';
             if (/\.gpx$/i.test(file.name) && window.ParkMiles) {
-              const track = ParkMiles.parseGpx(await file.text());
+              const text = await file.text();
+              const fk = ParkMiles.gpxActivityType(text);
+              if (fk) $('#f').kind.value = fk; // the file says what it was
+              const track = ParkMiles.parseGpx(text);
               if (track.length > 1) preview = parkSvg({ track, inPark: ParkMiles.measure(track, WARNER_PARKS).inPark });
             }
             try {
               const r = await API.upload(file, $('#f').kind.value);
               person = r.me;
-              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${$('#f').kind.selectedOptions[0].text.toLowerCase()} were inside the parks. They’re added to your total.</p>
+              const kname = { walk: 'walk', run: 'run', ride: 'bike ride', hike: 'hike', horse: 'horseback ride', other: 'outing' }[r.kind || $('#f').kind.value];
+              $('#res').innerHTML = `${preview}<p><b>${fmt(r.added, 1)} miles</b> of this ${fmt(r.total, 1)}-mile ${kname} were inside the parks. They’re added to your total.</p>
+                ${r.kindFromFile ? `<p class="small muted">Activity type read from the file: ${kindLabel(r.kind)}.</p>` : ''}
                 <div class="actions"><a class="btn" href="#me">See my miles</a><button class="link" id="again">Add another</button></div>`;
               $('#f').style.display = 'none';
               $('#again').onclick = panes.file;

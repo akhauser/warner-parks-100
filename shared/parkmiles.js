@@ -115,7 +115,27 @@
     return pts;
   }
 
-  const api = { measure, parseGpx, makeChecker, haversine, MAX_MPH, M_PER_MI };
+  // Activity type written in the file (GPX <type>, or a FIT file's sport) -> walk | run | ride | hike | horse, or null.
+  function kindFromLabel(label) {
+    if (label == null) return null;
+    const t = String(label).trim().toLowerCase();
+    if (!t) return null;
+    const STRAVA_CODES = { 1: 'ride', 9: 'run', 10: 'walk' }; // Strava's numeric GPX types
+    if (/^\d+$/.test(t)) return STRAVA_CODES[+t] || null;
+    if (/horse|equestrian|riding_horse/.test(t)) return 'horse';
+    if (/run|jog/.test(t)) return 'run';
+    if (/cycl|bik|ride|mtb|gravel|velo/.test(t)) return 'ride';
+    if (/hik|trek|mountaineer/.test(t)) return 'hike';
+    if (/walk/.test(t)) return 'walk';
+    return null;
+  }
+  function gpxActivityType(text) {
+    const trk = /<(?:\w+:)?trk\b[\s\S]*?<(?:\w+:)?trkseg/.exec(text); // the <type> that belongs to the track, before its points
+    const m = /<(?:\w+:)?type>\s*([^<]+?)\s*<\/(?:\w+:)?type>/.exec(trk ? trk[0] : text);
+    return kindFromLabel(m && m[1]);
+  }
+
+  const api = { measure, parseGpx, makeChecker, haversine, MAX_MPH, M_PER_MI, kindFromLabel, gpxActivityType };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParkMiles = api;
 })(typeof window !== 'undefined' ? window : globalThis);
