@@ -165,3 +165,11 @@ tr[hidden] { display: none; }
 .faqh { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 4px; }
 .btn.wide { width: 100%; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
+.powered { text-align: center; font-size: 11px; color: var(--muted); margin: 40px 0 24px; letter-spacing: .02em; }
+.map { position: relative; }
+.maptoggle { display: inline-flex; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 3px; margin-bottom: 10px; }
+.maptoggle button { border: 0; background: none; font: inherit; font-size: 13px; padding: 5px 14px; border-radius: 999px; color: rgba(255,255,255,.7); cursor: pointer; }
+.maptoggle button.on { background: var(--gold); color: var(--deep); }
+.parkart .trails { animation: fadein .9s ease-out; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.heatnote { margin: 8px 0 0; }

@@ -22,6 +22,7 @@
     config: () => call('GET', '/api/config'),
     stravaSignIn: () => { location.href = '/strava/connect'; },
     community: (kind) => call('GET', '/api/community' + (kind ? '?kind=' + kind : '')),
+    heat: () => call('GET', '/api/heat'),
     me: () => call('GET', '/api/me'),
     signout: () => call('POST', '/api/signout'),
     settings: (b) => call('POST', '/api/me', b),
@@ -56,40 +57,49 @@
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Warner Parks">${out}</svg>`;
   }
 
-  // ---- home artwork: the park's outline filled with topographic contour lines ----
-  function parkArt() {
+  // ---- home artwork: the park with its trails in their blaze colors, or a heat map of where everyone has been ----
+  const BLAZE = { red: '#d64545', white: '#ffffff', blue: '#3d7fd6', purple: '#9b62c9', green: '#3fae4f', yellow: '#e8b020', brown: '#9a6b3c', candy: '#d64545' };
+  function parkFrame() {
     const P = window.WARNER_PARKS, rings = [];
     for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
     const kx = Math.cos(36.065 * Math.PI / 180);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x * kx); x1 = Math.max(x1, x * kx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const W = 520, pad = 14, s = (W - 2 * pad) / Math.max(x1 - x0, y1 - y0), H = Math.round((y1 - y0) * s + 2 * pad);
-    const pr = ([x, y]) => [(x * kx - x0) * s + pad, (y1 - y) * s + pad];
-    const outline = rings.map((r) => 'M' + r.map((p) => pr(p).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join('');
-
-    // A sparse forest: small tree marks scattered inside the boundary (deterministic, so it looks the same every visit).
-    const inside = (px, py) => { // even-odd test in screen coordinates
-      let c = false;
-      for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        const [xi, yi] = pr(r[i]), [xj, yj] = pr(r[j]);
-        if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
+    const pt = (lat, lng) => [((lng * kx - x0) * s + pad).toFixed(1), ((y1 - lat) * s + pad).toFixed(1)];
+    const outline = rings.map((r) => 'M' + r.map(([x, y]) => pt(y, x).join(',')).join('L') + 'Z').join('');
+    return { W, H, pt, outline, s };
+  }
+  function parkArt(mode) {
+    const f = parkFrame(), T = window.WP_TRAILS || { paved: [], other: [], blazed: {} };
+    const line = (l) => 'M' + l.map(([a, b]) => f.pt(a, b).join(',')).join('L');
+    const path = (ls, st) => ls.length ? `<path d="${ls.map(line).join('')}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${st}/>` : '';
+    let inner = '';
+    if (mode === 'heat') inner = `<g id="heat"></g>`;
+    else {
+      inner += path(T.paved, 'stroke="#c3c8c1" stroke-width="2.4"');
+      inner += path(T.other, 'stroke="#9fd3ad" stroke-width="1.2"');
+      for (const [k, ls] of Object.entries(T.blazed)) {
+        if (k === 'white') inner += path(ls, 'stroke="#8a948c" stroke-width="3.6"');
+        inner += path(ls, `stroke="${BLAZE[k]}" stroke-width="${k === 'white' ? 2 : 2.4}"`);
+        if (k === 'candy') inner += path(ls, 'stroke="#fff" stroke-width="2.4" stroke-dasharray="4 4"');
       }
-      return c;
-    };
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const trees = []; const cell = 21;
-    for (let y = pad; y < H - pad; y += cell) for (let x = pad; x < W - pad; x += cell) {
-      const tx = x + rnd() * cell, ty = y + rnd() * cell;
-      const h = 9 + rnd() * 6, w = h * 0.6;
-      if (rnd() < 0.3 || !inside(tx, ty) || !inside(tx, ty - h) || !inside(tx - w / 2, ty) || !inside(tx + w / 2, ty)) continue;
-      const o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
-      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#d4ecd8' : '#7fc493'}" fill-opacity="${o}"/>`);
+      inner = `<g class="trails">${inner}</g>`;
     }
-
-    return `<svg class="parkart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Outline of Warner Parks">
-      <g>${trees.join('')}</g>
-      <path d="${outline}" fill="none" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/>
-    </svg>`;
+    return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${mode === 'heat' ? 'Heat map of where challengers have gone in Warner Parks' : 'Map of Warner Parks trails in their blaze colors'}">
+      <path d="${f.outline}" fill="${mode === 'heat' ? 'rgba(0,0,0,.12)' : 'none'}" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/>${inner}</svg>`;
+  }
+  async function drawHeat(el) {
+    const g = el.querySelector('#heat'); if (!g) return;
+    const cells = await API.heat().catch(() => []);
+    if (!cells.length) { g.innerHTML = ''; el.querySelector('.heatnote').hidden = false; return; }
+    const f = parkFrame(), max = Math.max(...cells.map((c) => c[2])), r = (0.00055 * 0.81 * f.s / 2 + 0.6).toFixed(1);
+    const lerp = (c1, c2, t) => c1.map((v, i) => Math.round(v + (c2[i] - v) * t));
+    const color = (t) => `rgb(${(t < 0.6 ? lerp([60, 160, 90], [248, 190, 64], t / 0.6) : lerp([248, 190, 64], [255, 246, 214], (t - 0.6) / 0.4)).join(',')})`;
+    g.innerHTML = cells.sort((a, b) => a[2] - b[2]).map(([lat, lng, n]) => {
+      const t = Math.sqrt(n / max), [x, y] = f.pt(lat, lng);
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color(t)}" fill-opacity="${(0.35 + t * 0.65).toFixed(2)}"/>`;
+    }).join('');
   }
 
   // ---- route map (Leaflet + OpenStreetMap on the live site; plain outline if that can't load) ----
@@ -135,12 +145,18 @@
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
-        <div class="map">${parkArt()}</div>
+        <div class="map"><div class="maptoggle" role="tablist"><button class="on" data-m="trails">Trails</button><button data-m="heat">Heat map</button></div>
+          <div id="art">${parkArt('trails')}</div><p class="small muted heatnote" hidden>The heat map fills in as people log miles.</p></div>
       </div>
       <div class="statrow"><div class="stats" id="stats"></div>
         <div class="logos"><img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
         <a class="fwp" href="https://warnerparks.org" target="_blank" rel="noopener" aria-label="Friends of Warner Parks">
           <img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fwp-ph',textContent:'Friends of Warner Parks logo'}))"></a></div></div></div>`;
+      document.querySelectorAll('.maptoggle button').forEach((b) => b.onclick = () => {
+        document.querySelectorAll('.maptoggle button').forEach((x) => x.classList.toggle('on', x === b));
+        $('#art').innerHTML = parkArt(b.dataset.m); $('.heatnote').hidden = true;
+        if (b.dataset.m === 'heat') drawHeat($('.map'));
+      });
       const c = await API.community().catch(() => null);
       if (c) $('#stats').innerHTML = `<div><b>${fmt(c.miles)}</b>total miles</div>
         <div><b>${fmt(c.finishers)}<span class="of"> / ${fmt(c.people)}</span></b>participants finished</div>`;
@@ -156,7 +172,7 @@
           <li>Only miles inside the park boundaries count. It is okay for an activity to extend beyond the park boundaries, but the distance outside the park will not be included.</li>
           <li>It’s free.</li>
         </ul>
-        <p style="margin:28px 0 44px"><a class="btn" href="#join">Sign up</a></p>
+        <p style="margin:28px 0 44px">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Sign up</a>'}</p>
       </div>`;
     },
 
@@ -170,7 +186,7 @@
         ${msg ? `<p class="error" style="margin:-6px 0 18px">${msg}</p>` : ''}
         <p class="lede" style="max-width:26em">The challenge runs on Strava. Continue with your Strava account and your activities in Warner Parks count automatically.</p>
         <div style="max-width:400px"><button type="button" class="btn strava wide" id="os">Continue with Strava</button></div>
-        <p class="small muted" style="margin-top:14px">New here? The same button signs you up. Don’t have Strava? It’s free at strava.com.</p></div>`;
+        <p class="small muted" style="margin-top:14px">Don’t have a Strava account? Sign up for free at <a href="https://www.strava.com" target="_blank" rel="noopener">Strava.com</a>.</p></div>`;
       $('#os').onclick = () => API.stravaSignIn();
     },
 
@@ -181,10 +197,8 @@
       const flash = { connected: 'Strava is connected. Your 2027 activities are being added now.', taken: 'That Strava account is already linked to another sign-up.', failed: 'Strava didn’t connect. Try again.', scope: 'To count your miles, allow access to your activities when Strava asks.' }[new URLSearchParams(location.search).get('strava')];
       main.innerHTML = `<div class="wrap">
         ${flash ? `<p class="small" style="margin:-24px 0 32px">${flash}</p>` : ''}
-        <p class="muted" style="margin:0 0 6px">${done ? `You did it, ${esc(p.name.split(' ')[0])}.` : esc(p.name)}</p>
         <div class="progress-num">${fmt(p.miles, 1)}<span>of ${p.goal} miles</span></div>
         <div class="bar${done ? ' done' : ''}"><i style="width:0"></i></div>
-        <p class="small muted" style="margin:0">New Strava activities in the park add themselves. <span style="font-size:12px">Powered by Strava</span></p>
         ${p.needsEmail ? `<form class="addemail" id="ae"><label>Add your email for challenge updates (optional)
           <span class="row"><input type="email" name="email" required placeholder="you@example.com"><button class="btn ghost">Save</button></span></label><p class="error" id="aee"></p></form>` : ''}
         <div class="panel"><h3>Your activities</h3>${p.entries.length > 0 && new Set(p.entries.map((e) => e.kind)).size > 1 ? chips([['', 'All', fmt(p.miles, 1)],
@@ -195,7 +209,7 @@
           <td class="num">${fmt(e.park_miles, 1)} mi${e.has_route ? '<span class="chev">›</span>' : ''}</td>
           </tr>`).join('')}</table>`
           : '<p class="muted">Nothing yet. Your next Strava activity in the park will show up here.</p>'}</div>
-        <div class="panel small muted"><label class="check small"><input type="checkbox" id="lb" ${p.onLeaderboard ? 'checked' : ''}> Show me on the leaderboard</label>
+        <div class="panel small muted"><label class="check small"><input type="checkbox" id="lb" ${p.onLeaderboard ? '' : 'checked'}> Hide my information from the leaderboard</label>
           <p><button class="link small" id="so">Sign out</button></p>
           <p id="leave"><button class="link small" id="sd">Leave the challenge</button></p></div></div>`;
       requestAnimationFrame(() => { $('.bar i').style.width = pct + '%'; });
@@ -206,7 +220,7 @@
       };
       $('#ae') && ($('#ae').onsubmit = async (e) => { e.preventDefault();
         try { person = await API.settings({ email: e.target.email.value }); views['me'](); } catch (x) { $('#aee').textContent = x.message; } });
-      $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: e.target.checked }); };
+      $('#lb').onchange = async (e) => { person = await API.settings({ onLeaderboard: !e.target.checked }); };
       $('#so').onclick = async () => { await API.signout(); person = null; renderNav(); go(''); };
       main.querySelectorAll('.panel .chips button').forEach((b) => (b.onclick = () => {
         main.querySelectorAll('.panel .chips button').forEach((x) => x.classList.toggle('on', x === b));

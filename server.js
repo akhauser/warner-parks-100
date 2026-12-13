@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS entries (
 // Uploaded files keep a simplified route (shown only to their owner). Strava routes are never stored:
 // they're fetched from Strava when the owner opens the activity.
 if (!db.prepare("SELECT 1 FROM pragma_table_info('entries') WHERE name='route'").get()) db.exec('ALTER TABLE entries ADD COLUMN route TEXT');
+// Heat map: anonymous ~50 m grid squares each activity passed through inside the park. No routes, no times.
+db.exec(`CREATE TABLE IF NOT EXISTS heat_cells (person_id INTEGER NOT NULL, ref TEXT NOT NULL, cell TEXT NOT NULL, UNIQUE(person_id, ref, cell))`);
+const CELL_LAT = 0.00045, CELL_LNG = 0.00055;
+function saveHeat(personId, ref, track, inPark) {
+  const cells = new Set();
+  track.forEach((p, i) => { if (inPark[i]) cells.add(`${Math.round(p.lat / CELL_LAT)}:${Math.round(p.lng / CELL_LNG)}`); });
+  db.prepare('DELETE FROM heat_cells WHERE person_id=? AND ref=?').run(personId, String(ref));
+  const ins = db.prepare('INSERT OR IGNORE INTO heat_cells VALUES (?,?,?)');
+  db.transaction(() => { for (const c of cells) ins.run(personId, String(ref), c); })();
+}
+
 // Test accounts (any @example.com email) stay in the database for checks but never count in public numbers.
 if (!db.prepare("SELECT 1 FROM pragma_table_info('people') WHERE name='test'").get()) db.exec('ALTER TABLE people ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
 db.exec("UPDATE people SET test = 1 WHERE email LIKE '%@example.com'");
@@ -148,6 +159,12 @@ app.get('/api/community', (req, res) => {
     leaderboardNote: cfg.leaderboardIncludesStrava ? null : 'Miles synced from Strava count toward your total but aren’t shown here.' });
 });
 
+app.get('/api/heat', (req, res) => {
+  const rows = db.prepare(`SELECT h.cell, COUNT(*) AS n FROM heat_cells h JOIN people p ON p.id = h.person_id WHERE p.test = 0 GROUP BY h.cell`).all();
+  res.set('Cache-Control', 'public, max-age=300')
+    .json(rows.map((r) => { const [i, j] = r.cell.split(':').map(Number); return [+(i * CELL_LAT).toFixed(5), +(j * CELL_LNG).toFixed(5), r.n]; }));
+});
+
 app.get('/api/me', requireMe, (req, res) => res.json(publicPerson(req.person)));
 app.post('/api/me', requireMe, (req, res) => {
   if (typeof req.body.onLeaderboard === 'boolean') db.prepare('UPDATE people SET on_leaderboard=? WHERE id=?').run(req.body.onLeaderboard ? 1 : 0, req.person.id);
@@ -233,6 +250,7 @@ app.post('/api/strava/disconnect', requireMe, async (req, res) => {
 });
 
 function deletePerson(personId) {
+  db.prepare('DELETE FROM heat_cells WHERE person_id=?').run(personId);
   db.prepare('DELETE FROM entries WHERE person_id=?').run(personId);
   db.prepare('DELETE FROM people WHERE id=?').run(personId);
 }
@@ -320,11 +338,13 @@ async function importActivity(p, activityId, summary) {
   if (r.parkMiles < 0.05) return removeActivity(p, activityId);
   q.upsertEntry.run({ person_id: p.id, source: 'strava', source_ref: String(activityId), date, kind,
     park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0, route: null });
+  saveHeat(p.id, activityId, track, r.inPark);
   // If the same activity was uploaded as a file, drop the upload so it isn't double counted.
   if (t0) db.prepare("DELETE FROM entries WHERE person_id=? AND source='upload' AND source_ref=?").run(p.id, `t${t0}`);
 }
 
 function removeActivity(p, activityId) {
+  db.prepare('DELETE FROM heat_cells WHERE person_id=? AND ref=?').run(p.id, String(activityId));
   db.prepare("DELETE FROM entries WHERE person_id=? AND source='strava' AND source_ref=?").run(p.id, String(activityId));
 }
 
@@ -375,8 +395,25 @@ async function ensureStravaWebhook() {
   } catch (e) { console.error('[strava] webhook setup failed', e.message); }
 }
 
+// Fill the heat map for Strava activities synced before it existed (gently, to respect Strava's rate limits).
+async function fillMissingHeat() {
+  const missing = db.prepare(`SELECT e.person_id, e.source_ref FROM entries e WHERE e.source='strava'
+    AND NOT EXISTS (SELECT 1 FROM heat_cells h WHERE h.person_id=e.person_id AND h.ref=e.source_ref)`).all();
+  for (const m of missing) {
+    const p = db.prepare('SELECT * FROM people WHERE id=? AND strava_athlete_id IS NOT NULL').get(m.person_id);
+    if (!p) continue;
+    try {
+      const st = await strava(p, `/activities/${m.source_ref}/streams?keys=latlng&key_by_type=true`);
+      if (st && st.latlng) { const track = st.latlng.data.map(([lat, lng]) => ({ lat, lng })); saveHeat(p.id, m.source_ref, track, measure(track, PARKS).inPark); }
+    } catch (e) { console.error('heat fill', e.message); }
+    await sleep(1500);
+  }
+  if (missing.length) console.log(`[heat] filled ${missing.length} activities`);
+}
+
 if (require.main === module) app.listen(cfg.port, () => {
   console.log(`Warner Parks 100 on ${cfg.baseUrl}`);
+  setTimeout(() => fillMissingHeat().catch((e) => console.error(e)), 8000);
   if (cfg.baseUrl.startsWith('https://')) setTimeout(ensureStravaWebhook, 5000);
 });
 module.exports = { app, db, cfg };

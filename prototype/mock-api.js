@@ -16,6 +16,12 @@
       window.WP100_API.stravaConnect();
     },
     googleSignIn: () => { person = person || { name: 'Drew Hauser', email: 'drew@gmail.com', onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] }; go('#me'); },
+    heat: async () => { // sample: busier on the main loops and blazed trails
+      const T = window.WP_TRAILS, cells = new Map(); let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const add = (ls, w) => ls.forEach((l, li) => { const busy = w * (0.3 + rnd()); l.forEach(([a, b]) => { const k = Math.round(a / 0.00045) + ':' + Math.round(b / 0.00055); cells.set(k, (cells.get(k) || 0) + Math.ceil(busy * (0.7 + rnd() * 0.6))); }); });
+      add(T.paved, 40); add(T.other, 8); Object.values(T.blazed).forEach((ls) => add(ls, 22));
+      return [...cells].map(([k, n]) => { const [i, j] = k.split(':').map(Number); return [i * 0.00045, j * 0.00055, n]; });
+    },
     community: async (kind) => {
       const share = { walk: 0.33, run: 0.36, ride: 0.31 };
       const myMiles = !person ? 0 : kind ? person.entries.filter((e) => e.kind === kind).reduce((a, e) => a + e.park_miles, 0) : view().miles;
