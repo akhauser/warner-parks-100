@@ -48,7 +48,7 @@
     let out = rings.map((r) => `<path d="M${r.map(pr).join('L')}Z" fill="${track ? 'rgba(127,174,134,.12)' : 'none'}" style="stroke:${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`).join('');
     if (track) {
       let seg = [], segIn = null;
-      const flush = () => { if (seg.length > 1) out += `<polyline points="${seg.join(' ')}" fill="none" style="stroke:${segIn ? 'var(--green)' : '#a8aaa2'}" stroke-width="${segIn ? 2.4 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+      const flush = () => { if (seg.length > 1) out += `<polyline points="${seg.join(' ')}" fill="none" style="stroke:${segIn ? 'var(--green)' : '#c62828'}" stroke-width="${segIn ? 2.4 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`; };
       track.forEach((p, i) => {
         const pin = inPark[i];
         if (segIn !== null && pin !== segIn) { const last = seg[seg.length - 1]; flush(); seg = [last]; }
@@ -57,6 +57,41 @@
       flush();
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Warner Parks">${out}</svg>`;
+  }
+
+  // ---- home artwork: the park's outline filled with topographic contour lines ----
+  function parkArt() {
+    const P = window.WARNER_PARKS, rings = [];
+    for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
+    const kx = Math.cos(36.065 * Math.PI / 180);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x * kx); x1 = Math.max(x1, x * kx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const W = 520, pad = 14, s = (W - 2 * pad) / Math.max(x1 - x0, y1 - y0), H = Math.round((y1 - y0) * s + 2 * pad);
+    const pr = ([x, y]) => [(x * kx - x0) * s + pad, (y1 - y) * s + pad];
+    const outline = rings.map((r) => 'M' + r.map((p) => pr(p).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join('');
+
+    // A sparse forest: small tree marks scattered inside the boundary (deterministic, so it looks the same every visit).
+    const inside = (px, py) => { // even-odd test in screen coordinates
+      let c = false;
+      for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = pr(r[i]), [xj, yj] = pr(r[j]);
+        if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const trees = []; const cell = 13;
+    for (let y = pad; y < H - pad; y += cell) for (let x = pad; x < W - pad; x += cell) {
+      const tx = x + rnd() * cell, ty = y + rnd() * cell;
+      if (rnd() < 0.42 || !inside(tx, ty) || !inside(tx, ty - 7)) continue;
+      const h = 4.5 + rnd() * 4, w = h * 0.62, o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
+      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#cfe2c8' : '#8fb487'}" fill-opacity="${o}"/>`);
+    }
+
+    return `<svg class="parkart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Outline of Warner Parks">
+      <g>${trees.join('')}</g>
+      <path d="${outline}" fill="none" stroke="#a9c7a2" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>`;
   }
 
   // ---- route map (Leaflet + OpenStreetMap on the live site; plain outline if that can't load) ----
@@ -80,7 +115,7 @@
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
       { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#4a4a46', weight: 4, opacity: .85, dashArray: '6 7' }).addTo(map); };
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
     const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.04);
@@ -98,12 +133,14 @@
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
-        <div class="map">${parkSvg({ stroke: '#a9c7a2', width: 1.2 })}</div>
+        <div class="map">${parkArt()}</div>
       </div>
-      <div class="stats" id="stats"></div>
-      <a class="fwp" href="https://warnerparks.org" target="_blank" rel="noopener"><img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.parentNode.remove()"></a></div>`;
+      <div class="statrow"><div class="stats" id="stats"></div>
+        <a class="fwp" href="https://warnerparks.org" target="_blank" rel="noopener" aria-label="Friends of Warner Parks">
+          <img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fwp-ph',textContent:'Friends of Warner Parks logo'}))"></a></div></div>`;
       const c = await API.community().catch(() => null);
-      if (c) $('#stats').innerHTML = `<div><b>${fmt(c.people)}</b>people in</div><div><b>${fmt(c.miles)}</b>miles in the parks</div><div><b>${fmt(c.finishers)}</b>finished</div>`;
+      if (c) $('#stats').innerHTML = `<div><b>${fmt(c.miles)}</b>total miles</div>
+        <div><b>${fmt(c.finishers)}<span class="of"> / ${fmt(c.people)}</span></b>participants finished</div>`;
     },
 
     async 'how'() {
