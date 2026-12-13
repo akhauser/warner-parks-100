@@ -33,11 +33,6 @@
         has_route: true, _route: track.map((p, i) => [p.lat, p.lng, r.inPark[i] ? 1 : 0]) });
       return { added: round1(r.parkMiles), total: round1(r.totalMiles), me: view() };
     },
-    manual: async ({ miles, date, kind }) => {
-      if (!(miles > 0 && miles <= 50)) return fail('Enter between 0.1 and 50 miles.');
-      person.entries.push({ id: nextId++, source: 'manual', date, kind, park_miles: miles, flagged: false });
-      return { added: miles, me: view() };
-    },
     route: async (id) => {
       const e = person.entries.find((x) => x.id === id);
       if (!e || !e._route) return fail('No route saved for this one.');

@@ -66,8 +66,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('upload: added %s of %s mi', r.json.added, r.json.total);
   r = await req('POST', '/api/upload', fd()); assert.strictEqual(r.status, 409, 'duplicate upload rejected');
 
-  r = await req('POST', '/api/manual', { miles: 3.5, date: '2027-03-10', kind: 'walk' }); assert.strictEqual(r.status, 200);
-  r = await req('POST', '/api/manual', { miles: 3, date: '2026-12-31', kind: 'walk' }); assert.strictEqual(r.status, 400, 'pre-2027 rejected');
+  r = await req('POST', '/api/manual', { miles: 3.5, date: '2027-03-10', kind: 'walk' }); assert.strictEqual(r.status, 404, 'hand entry is disabled');
 
   // Strava connect flow
   r = await req('GET', '/strava/connect'); assert(r.loc.startsWith('http://localhost:4001/oauth/authorize'));
@@ -87,13 +86,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // routes: upload has a stored route, strava route is fetched live
   const ents = (await req('GET', '/api/me')).json.entries;
-  const up = ents.find((e) => e.source === 'upload'), sv = ents.find((e) => e.source === 'strava'), mn = ents.find((e) => e.source === 'manual');
-  assert(up.has_route && sv.has_route && !mn.has_route);
+  const up = ents.find((e) => e.source === 'upload'), sv = ents.find((e) => e.source === 'strava');
+  assert(up.has_route && sv.has_route && !ents.some((e) => e.source === 'manual'));
   r = await req('GET', `/api/entries/${up.id}/route`);
   assert(r.json.route.length > 3 && r.json.route.some((p) => p[2] === 1) && r.json.route.some((p) => p[2] === 0), 'upload route has in and out parts');
   console.log('upload route: %d points (from 122), %s of %s mi', r.json.route.length, r.json.parkMiles, r.json.totalMiles);
   r = await req('GET', `/api/entries/${sv.id}/route`); assert.strictEqual(r.json.name, 'Morning Run'); assert(r.json.route.length > 3);
-  r = await req('GET', `/api/entries/${mn.id}/route`); assert.strictEqual(r.status, 404);
 
   // community + leaderboard hides strava miles by default
   r = await req('GET', '/api/community');

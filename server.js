@@ -198,16 +198,7 @@ function parseFit(buf) {
   });
 }
 
-// Manual entry (honor system)
-app.post('/api/manual', requireMe, (req, res) => {
-  const miles = +req.body.miles, date = String(req.body.date || '').slice(0, 10);
-  const kind = kinds.includes(req.body.kind) ? req.body.kind : 'walk';
-  if (!(miles > 0 && miles <= 50)) return res.status(400).json({ error: 'Enter between 0.1 and 50 miles.' });
-  if (!uploadDateOk(date)) return res.status(400).json({ error: `Pick a date from ${cfg.start} to ${cfg.end}.` });
-  q.upsertEntry.run({ person_id: req.person.id, source: 'manual', source_ref: crypto.randomUUID(), date, kind,
-    park_miles: miles, total_miles: null, flagged: 0, route: null });
-  res.json({ added: round1(miles), me: publicPerson(req.person) });
-});
+// Hand-logged miles are not allowed: every entry must come from a GPS file or Strava.
 
 // Route for one of your own activities: [[lat, lng, inPark(0/1)], ...]
 app.get('/api/entries/:id/route', requireMe, async (req, res) => {

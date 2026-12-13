@@ -22,7 +22,6 @@
     signout: () => call('POST', '/api/signout'),
     settings: (b) => call('POST', '/api/me', b),
     upload: (file, kind) => { const f = new FormData(); f.append('file', file); f.append('kind', kind); return call('POST', '/api/upload', f); },
-    manual: (b) => call('POST', '/api/manual', b),
     remove: (id) => call('DELETE', '/api/entries/' + id),
     route: (id) => call('GET', '/api/entries/' + id + '/route'),
     stravaConnect: () => { location.href = '/strava/connect'; },
@@ -108,7 +107,7 @@
         <ol class="how">
           <li>Sign up with your name and email. It’s free.</li>
           <li>Get out in the parks any time from January 1 to December 31, 2027, on foot, bike or horse.</li>
-          <li>Connect Strava and your miles add themselves, or upload a GPS file, or just log your miles.</li>
+          <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
           <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
         </ol>
         <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
@@ -116,7 +115,7 @@
           <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
           <p><b>Garmin Connect:</b> open the activity, tap the gear icon, then Export to GPX or Export Original.</p>
           <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
-        <details><summary>No tracker?</summary><p>Log your miles by hand. We trust you.</p></details>
+        <details><summary>No tracker?</summary><p>Every mile needs a GPS record so we can see it was inside the parks. Any free phone app that records your route works: Strava, Garmin, Apple Fitness, AllTrails and others.</p></details>
         <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. Routes are only ever shown to you: for uploaded files we keep a simplified copy of the route, and Strava routes are loaded from Strava when you open them and never stored. Nobody else sees where you went.</p></details>
         <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
     },
@@ -159,7 +158,7 @@
         <p class="muted" style="margin:0 0 6px">${done ? `You did it, ${esc(p.name.split(' ')[0])}.` : esc(p.name)}</p>
         <div class="progress-num">${fmt(p.miles, 1)}<span>of ${p.goal} miles</span></div>
         <div class="bar"><i style="width:0"></i></div>
-        <div class="actions"><a class="btn" href="#add">Add miles</a>
+        <div class="actions"><a class="btn" href="#add">Upload a GPS file</a>
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}
         ${p.stravaAvailable || p.strava ? '<p class="small muted" style="margin-top:8px;font-size:12px">Powered by Strava</p>' : ''}
@@ -199,8 +198,7 @@
     async 'add'() {
       if (!(await loadMe())) return go('join');
       const today = new Date().toISOString().slice(0, 10);
-      main.innerHTML = `<div class="wrap"><h2>Add miles</h2>
-        <div class="tabs"><button class="on" data-t="file">GPS file</button><button data-t="manual">Log by hand</button></div>
+      main.innerHTML = `<div class="wrap"><h2>Upload a GPS file</h2>
         <div id="pane"></div><p style="margin-top:36px"><a class="small muted" href="#me">← Back to my miles</a></p></div>`;
       const kindSel = (v) => `<select name="kind">${[['walk', 'Walk'], ['run', 'Run'], ['ride', 'Bike ride'], ['hike', 'Hike'], ['horse', 'Horseback'], ['other', 'Other']].map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
       const panes = {
@@ -233,23 +231,8 @@
           drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
           drop.ondragleave = () => drop.classList.remove('over');
           drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files[0]); };
-        },
-        manual() {
-          $('#pane').innerHTML = `<form class="stack" id="f">
-            <div class="row2"><label>Miles in the parks<input type="number" name="miles" step="0.1" min="0.1" max="50" required></label>
-            <label>Date<input type="date" name="date" value="${today}" required></label></div>
-            <label>Activity${kindSel('walk')}</label>
-            <p class="error" id="err"></p><div class="actions"><button class="btn">Add</button></div></form>`;
-          $('#f').onsubmit = async (e) => {
-            e.preventDefault(); const f = e.target;
-            try { person = (await API.manual({ miles: +f.miles.value, date: f.date.value, kind: f.kind.value })).me; go('me'); }
-            catch (x) { $('#err').textContent = x.message; }
-          };
-        },
+        }
       };
-      main.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
-        main.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); panes[b.dataset.t]();
-      }));
       panes.file();
     },
 
