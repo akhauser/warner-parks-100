@@ -114,15 +114,20 @@
     const track = route.map(([lat, lng]) => ({ lat, lng })), inPark = route.map((p) => !!p[2]);
     if (!(await loadLeaflet())) { el.innerHTML = parkSvg({ track, inPark }); el.classList.add('svg'); return; }
     const map = L.map(el, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
-    const P = window.WARNER_PARKS;
-    for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
-      { color: '#045231', weight: 1, fillColor: '#045231', fillOpacity: 0.08, interactive: false }).addTo(map);
+    // A quiet base map, with everything outside the park washed out so the park stands out.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+      { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO' }).addTo(map);
+    const P = window.WARNER_PARKS, parkRings = [];
+    for (const k in P) for (const poly of P[k]) parkRings.push(poly[0].map(([x, y]) => [y, x]));
+    const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+    L.polygon([world, ...parkRings], { stroke: false, fillColor: '#eef0ed', fillOpacity: 0.82, interactive: false }).addTo(map);
+    L.polygon(parkRings, { color: '#045231', weight: 1.5, opacity: .7, fill: false, interactive: false }).addTo(map);
+    const parkBounds = L.latLngBounds(parkRings.flat());
     let seg = [], cur = null;
     const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1a9737', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
-    const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.04);
+    const bounds = parkBounds.pad(0.03); // start focused on the park; pan or zoom out to follow a route that leaves it
     map.fitBounds(bounds);
     setTimeout(() => { map.invalidateSize(); map.fitBounds(bounds); }, 60); // after the panel has its final size
   }
