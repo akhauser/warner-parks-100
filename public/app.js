@@ -86,12 +86,12 @@
       const h = 9 + rnd() * 6, w = h * 0.6;
       if (rnd() < 0.3 || !inside(tx, ty) || !inside(tx, ty - h) || !inside(tx - w / 2, ty) || !inside(tx + w / 2, ty)) continue;
       const o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
-      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#cfe2c8' : '#8fb487'}" fill-opacity="${o}"/>`);
+      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#d4ecd8' : '#7fc493'}" fill-opacity="${o}"/>`);
     }
 
     return `<svg class="parkart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Outline of Warner Parks">
       <g>${trees.join('')}</g>
-      <path d="${outline}" fill="none" stroke="#a9c7a2" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="${outline}" fill="none" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/>
     </svg>`;
   }
 
@@ -114,9 +114,9 @@
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
     const P = window.WARNER_PARKS;
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
-      { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
+      { color: '#045231', weight: 1, fillColor: '#045231', fillOpacity: 0.08, interactive: false }).addTo(map);
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1a9737', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
     const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.04);

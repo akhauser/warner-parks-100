@@ -16,9 +16,9 @@
   --muted: light-dark(#666c64, #9aa398);
   --line: light-dark(#dfe0d8, #2c3630);
   --field: light-dark(#fff, #1a231e);
-  --green: light-dark(#2e4b3a, #7fae86);
-  --green-dark: light-dark(#22382b, #9cc4a2);
-  --deep: #1d3527;
+  --green: light-dark(#045231, #5fbf7a);
+  --green-dark: light-dark(#033d24, #86d39c);
+  --deep: #045231;
   --strava: #fc5200;
   --serif: 'Newsreader', Georgia, serif;
   --sans: 'Public Sans', -apple-system, system-ui, sans-serif;
@@ -27,7 +27,7 @@
 :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); overflow-x: clip; }
 html:has(body.home) { background: var(--deep); }
-body.home { background: var(--deep); color: #eef1ea; --muted: #a7b8a6; --line: rgba(238,241,234,.18); }
+body.home { background: var(--deep); color: #eef3ec; --muted: #b3cdb9; --line: rgba(238,241,234,.18); }
 body.home .btn { background: #eef1ea; color: var(--deep); }
 body.home .btn:hover { background: #fff; }
 body.home .btn.ghost { background: transparent; color: #eef1ea; box-shadow: inset 0 0 0 1px rgba(238,241,234,.4); }
@@ -127,7 +127,7 @@ tr.detail td { padding: 4px 0 22px; }
 .routemap.svg { height: auto; padding: 12px; }
 .routemap.svg svg { width: 100%; max-height: 420px; }
 .cap { margin: 10px 0 0; }
-.key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1f7a3a; }
+.key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1a9737; }
 .key.out { border-top: 4px solid #c62828; }
 @media (max-width: 600px) { .routemap { height: 280px; } }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
@@ -469,12 +469,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       const h = 9 + rnd() * 6, w = h * 0.6;
       if (rnd() < 0.3 || !inside(tx, ty) || !inside(tx, ty - h) || !inside(tx - w / 2, ty) || !inside(tx + w / 2, ty)) continue;
       const o = (0.35 + rnd() * 0.5).toFixed(2), i = trees.length;
-      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#cfe2c8' : '#8fb487'}" fill-opacity="${o}"/>`);
+      trees.push(`<path class="tree" style="--i:${i % 40}" d="M${tx.toFixed(1)},${(ty - h).toFixed(1)}L${(tx + w / 2).toFixed(1)},${ty.toFixed(1)}L${(tx - w / 2).toFixed(1)},${ty.toFixed(1)}Z" fill="${rnd() < 0.25 ? '#d4ecd8' : '#7fc493'}" fill-opacity="${o}"/>`);
     }
 
     return `<svg class="parkart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Outline of Warner Parks">
       <g>${trees.join('')}</g>
-      <path d="${outline}" fill="none" stroke="#a9c7a2" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="${outline}" fill="none" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/>
     </svg>`;
   }
 
@@ -497,9 +497,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
     const P = window.WARNER_PARKS;
     for (const k in P) for (const poly of P[k]) L.polygon(poly.map((ring) => ring.map(([x, y]) => [y, x])),
-      { color: '#2e4b3a', weight: 1, fillColor: '#2e4b3a', fillOpacity: 0.08, interactive: false }).addTo(map);
+      { color: '#045231', weight: 1, fillColor: '#045231', fillOpacity: 0.08, interactive: false }).addTo(map);
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1f7a3a', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
+    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1a9737', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
     const bounds = L.latLngBounds(route.map(([a, b]) => [a, b])).pad(0.04);
