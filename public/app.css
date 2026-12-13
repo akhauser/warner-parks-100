@@ -150,6 +150,7 @@ tr[hidden] { display: none; }
 .goal { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%;
   background: var(--gold); color: #045231; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .hero h1::after { content: ''; display: block; width: 56px; height: 3px; background: var(--gold); margin-top: 22px; }
+.hero h1 { margin-bottom: 34px; }
 .logos { display: flex; align-items: center; gap: 28px; }
 .centennial { display: block; height: 64px; width: auto; }
 .logos .fwp { padding-left: 28px; border-left: 1px solid var(--line); }

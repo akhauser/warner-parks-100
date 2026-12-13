@@ -159,6 +159,7 @@ tr[hidden] { display: none; }
 .goal { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%;
   background: var(--gold); color: #045231; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .hero h1::after { content: ''; display: block; width: 56px; height: 3px; background: var(--gold); margin-top: 22px; }
+.hero h1 { margin-bottom: 34px; }
 .logos { display: flex; align-items: center; gap: 28px; }
 .centennial { display: block; height: 64px; width: auto; }
 .logos .fwp { padding-left: 28px; border-left: 1px solid var(--line); }
@@ -568,7 +569,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
           <h1>100 Miles for 100 Years of Warner Parks</h1>
-          <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
