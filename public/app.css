@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Public+Sans:wght@400;500;600&display=swap');
+/* Same typefaces as warnerparks.org: Noto Serif for headings, Libre Franklin for text */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap');
 
 :root {
   color-scheme: light dark;
@@ -12,8 +13,8 @@
   --deep: #045231;
   --gold: #f8be40; /* Friends of Warner Parks accent */
   --strava: #fc5200;
-  --serif: 'Newsreader', Georgia, serif;
-  --sans: 'Public Sans', -apple-system, system-ui, sans-serif;
+  --serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
+  --sans: 'Libre Franklin', Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
@@ -32,15 +33,15 @@ a { color: inherit; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
 
 header.top { display: flex; justify-content: space-between; align-items: baseline; padding: 28px 0 0; }
-.mark { font-family: var(--serif); font-size: 19px; text-decoration: none; letter-spacing: .01em; }
+.mark { font-family: var(--serif); font-weight: 500; font-size: 18px; text-decoration: none; letter-spacing: .01em; }
 .mark b { font-weight: 500; }
 nav a { margin-left: 22px; font-size: 14px; color: var(--muted); text-decoration: none; }
 nav a:hover, nav a.on { color: var(--ink); }
 nav a.on { box-shadow: inset 0 -2px 0 var(--gold); padding-bottom: 4px; }
 
 main { min-height: calc(100vh - 80px); padding: 72px 0 64px; }
-h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -.015em; margin: 0 0 22px; }
-h2 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 18px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(38px, 6.4vw, 62px); line-height: 1.06; letter-spacing: .003em; margin: 0 0 22px; }
+h2 { font-family: var(--serif); font-weight: 500; font-size: 32px; line-height: 1.2; margin: 0 0 18px; }
 p.lede { font-size: 18px; max-width: 30em; margin: 0 0 32px; color: var(--muted); }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
@@ -63,7 +64,7 @@ p.lede { font-size: 18px; max-width: 30em; margin: 0 0 32px; color: var(--muted)
 .stats { display: flex; gap: 44px; margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .stats div { font-size: 14px; color: var(--muted); }
 .stats b .of { font-size: .62em; color: var(--muted); }
-.stats b { display: block; font: 400 32px/1.1 var(--serif); color: var(--ink); }
+.stats b { display: block; font: 500 30px/1.15 var(--serif); color: var(--ink); }
 
 form.stack { max-width: 400px; display: grid; gap: 18px; }
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
@@ -74,7 +75,7 @@ label.check { display: flex; gap: 10px; align-items: center; color: var(--ink); 
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .error { color: #9b2c1f; font-size: 14px; min-height: 1em; margin: 0; }
 
-.progress-num { font: 400 clamp(64px, 12vw, 112px)/1 var(--serif); letter-spacing: -.02em; }
+.progress-num { font: 500 clamp(60px, 11vw, 104px)/1 var(--serif); letter-spacing: -.01em; }
 .progress-num span { font-size: .32em; color: var(--muted); letter-spacing: 0; margin-left: 10px; }
 .bar { height: 3px; background: var(--line); margin: 22px 0 32px; max-width: 560px; }
 .bar i { display: block; height: 100%; background: var(--green); transition: width .6s ease; }
