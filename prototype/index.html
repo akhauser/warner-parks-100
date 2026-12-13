@@ -164,6 +164,9 @@ tr[hidden] { display: none; }
 .facts dt { font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--green); padding-top: 2px; }
 .facts dd { margin: 0; }
 @media (max-width: 520px) { .facts > div { grid-template-columns: 1fr; gap: 2px; } }
+.points { list-style: none; padding: 0; margin: 0; max-width: 34em; }
+.points li { position: relative; padding: 9px 0 9px 26px; font-size: 17px; }
+.points li::before { content: ''; position: absolute; left: 4px; top: 19px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 25%, transparent); }
 .faqh { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 4px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
 
@@ -579,15 +582,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
 
     async 'how'() {
       main.innerHTML = `<div class="wrap"><h2>How it works</h2>
-        <p class="lede" style="margin-bottom:28px">Cover 100 miles inside Warner Parks in 2027. Sign up, get outside, and your miles add up as you go.</p>
-        <dl class="facts">
-          <div><dt>When</dt><dd>Any time from January 1 to December 31, 2027</dd></div>
-          <div><dt>Where</dt><dd>Anywhere inside Warner Parks. Roads that border or cut through the park don’t count.</dd></div>
-          <div><dt>How</dt><dd>Walk, run, or bike</dd></div>
-          <div><dt>Tracking</dt><dd>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app</dd></div>
-          <div><dt>Goal</dt><dd>100 miles in the park</dd></div>
-          <div><dt>Cost</dt><dd>Free</dd></div>
-        </dl>
+        <p class="lede" style="margin-bottom:28px">Sign up, get outside, and your miles add up as you go.</p>
+        <ul class="points">
+          <li>Walk, run, or bike 100 miles inside Warner Parks.</li>
+          <li>Go any time from January 1 to December 31, 2027.</li>
+          <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
+          <li>Roads that border or cut through the park don’t count.</li>
+          <li>It’s free.</li>
+        </ul>
         <p style="margin:28px 0 44px"><a class="btn" href="#join">Sign up</a></p>
         <h3 class="faqh">Questions</h3>
         <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
