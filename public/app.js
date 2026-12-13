@@ -149,6 +149,7 @@
     async ''() {
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
+          <img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
           <h1>100 Miles For 100 Years of Warner Parks</h1>
           <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027. Every mile in the parks counts.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
@@ -225,7 +226,7 @@
         ${flash ? `<p class="small" style="margin:-24px 0 32px">${flash}</p>` : ''}
         <p class="muted" style="margin:0 0 6px">${done ? `You did it, ${esc(p.name.split(' ')[0])}.` : esc(p.name)}</p>
         <div class="progress-num">${fmt(p.miles, 1)}<span>of ${p.goal} miles</span></div>
-        <div class="bar"><i style="width:0"></i></div>
+        <div class="bar${done ? ' done' : ''}"><i style="width:0"></i></div>
         <div class="actions"><a class="btn" href="#add">Upload a GPS file</a>
           ${p.stravaAvailable && !p.strava ? '<button class="btn strava" id="sc">Connect with Strava</button>' : ''}</div>
         ${p.strava ? `<p class="small muted" style="margin-top:16px">Strava connected. New activities in the parks add themselves. <button class="link small" id="sd">Disconnect</button></p>` : ''}

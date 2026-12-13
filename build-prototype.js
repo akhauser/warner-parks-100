@@ -7,5 +7,7 @@ let html = r('public/index.html')
     () => ['shared/boundary.js', ...(fs.existsSync(__dirname + '/shared/roads.js') ? ['shared/roads.js'] : []), 'shared/parkmiles.js', 'prototype/mock-api.js', 'public/app.js']
       .map((f) => `<script>\n${r(f)}\n</script>`).join('\n'))
   .replace('</body>', '<div class="proto">Prototype · sample data</div>\n</body>');
+// embed the centennial logo so the prototype can show it
+html = html.replace('/centennial-100.webp', 'data:image/webp;base64,' + fs.readFileSync(__dirname + '/public/centennial-100.webp').toString('base64'));
 fs.writeFileSync(__dirname + '/prototype/index.html', html);
 console.log('wrote prototype/index.html', html.length, 'bytes');
