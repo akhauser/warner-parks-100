@@ -4,11 +4,9 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const multer = require('multer');
 const Database = require('better-sqlite3');
-const FitParser = require('fit-file-parser').default;
 const PARKS = require('./shared/boundary');
-const { measure, parseGpx, MAX_MPH, kindFromLabel, gpxActivityType } = require('./shared/parkmiles');
+const { measure, MAX_MPH } = require('./shared/parkmiles');
 
 const cfg = {
   port: +process.env.PORT || 3000,
@@ -27,11 +25,6 @@ const cfg = {
   // Testing only: let uploads and hand-logged miles from any date count. Strava sync still uses the challenge dates.
   testAnyDate: process.env.TEST_ANY_DATE === 'true',
   resendKey: process.env.RESEND_API_KEY,
-  googleClientId: process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID : undefined, // Google sign-in is on only when both are set
-  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
-  googleAuthUrl: process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
-  googleTokenUrl: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
-  googleUserinfoUrl: process.env.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo',
   mailFrom: process.env.MAIL_FROM || 'Warner Parks 100 <hello@warnerparks100.org>',
   stravaApi: process.env.STRAVA_API_BASE || 'https://www.strava.com',
 };
@@ -63,7 +56,6 @@ CREATE TABLE IF NOT EXISTS entries (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(person_id, source, source_ref)
 );
-CREATE TABLE IF NOT EXISTS login_links (token TEXT PRIMARY KEY, person_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 `);
 // Uploaded files keep a simplified route (shown only to their owner). Strava routes are never stored:
 // they're fetched from Strava when the owner opens the activity.
@@ -112,14 +104,13 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
-const upload = multer({ limits: { fileSize: 25 * 1024 * 1024 } });
 
 const COOKIE = 'wp100';
 const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: cfg.baseUrl.startsWith('https'), maxAge: 400 * 86400e3 };
 function me(req) { const s = req.cookies[COOKIE]; return s ? q.personBySession.get(s) : null; }
 function requireMe(req, res, next) { const p = me(req); if (!p) return res.status(401).json({ error: 'Please sign in.' }); req.person = p; next(); }
 
-app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.start, end: cfg.end, strava: !!cfg.stravaClientId, google: !!cfg.googleClientId }));
+app.get('/api/config', (req, res) => res.json({ goal: cfg.goalMiles, start: cfg.start, end: cfg.end, strava: !!cfg.stravaClientId }));
 
 // ---------- sign-in helpers (Strava and Google) ----------
 const NO_EMAIL = '@no-email.invalid'; // placeholder for people who joined with Strava, which doesn't share email addresses
@@ -157,17 +148,6 @@ app.get('/api/community', (req, res) => {
     leaderboardNote: cfg.leaderboardIncludesStrava ? null : 'Miles synced from Strava count toward your total but aren’t shown here.' });
 });
 
-app.post('/api/join', (req, res) => {
-  const name = String(req.body.name || '').trim().slice(0, 60);
-  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
-  if (!name || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Name and a valid email, please.' });
-  if (q.personByEmail.get(email)) return res.status(409).json({ error: 'That email is already signed up. Use “Sign in” and we’ll email you a link.' });
-  const session = crypto.randomBytes(24).toString('hex');
-  q.insertPerson.run(name, email, session, req.body.onLeaderboard === false ? 0 : 1);
-  if (email.endsWith('@example.com')) db.prepare('UPDATE people SET test = 1 WHERE email = ?').run(email);
-  res.cookie(COOKIE, session, cookieOpts).json(publicPerson(q.personBySession.get(session)));
-});
-
 app.get('/api/me', requireMe, (req, res) => res.json(publicPerson(req.person)));
 app.post('/api/me', requireMe, (req, res) => {
   if (typeof req.body.onLeaderboard === 'boolean') db.prepare('UPDATE people SET on_leaderboard=? WHERE id=?').run(req.body.onLeaderboard ? 1 : 0, req.person.id);
@@ -181,72 +161,6 @@ app.post('/api/me', requireMe, (req, res) => {
   res.json(publicPerson(q.personBySession.get(req.person.session)));
 });
 app.post('/api/signout', (req, res) => res.clearCookie(COOKIE).json({ ok: true }));
-
-// Magic-link sign in
-app.post('/api/login', async (req, res) => {
-  const p = q.personByEmail.get(String(req.body.email || '').trim().toLowerCase());
-  if (p) {
-    const token = crypto.randomBytes(24).toString('hex');
-    db.prepare('INSERT INTO login_links VALUES (?,?,?)').run(token, p.id, Date.now() + 3600e3);
-    await sendMail(p.email, 'Your Warner Parks 100 sign-in link',
-      `Hi ${p.name},\n\nUse this link to sign in (good for one hour):\n${cfg.baseUrl}/auth/${token}\n\nSee you in the parks.`);
-  }
-  res.json({ ok: true }); // same reply either way, so emails can't be probed
-});
-app.get('/auth/:token', (req, res) => {
-  const row = db.prepare('SELECT * FROM login_links WHERE token = ?').get(req.params.token);
-  db.prepare('DELETE FROM login_links WHERE token = ? OR expires < ?').run(req.params.token, Date.now());
-  if (!row || row.expires < Date.now()) return res.redirect('/#signin');
-  const p = db.prepare('SELECT session FROM people WHERE id = ?').get(row.person_id);
-  res.cookie(COOKIE, p.session, cookieOpts).redirect('/#me');
-});
-
-async function sendMail(to, subject, text) {
-  if (!cfg.resendKey) { console.log(`[mail] to ${to}: ${subject}\n${text}`); return; }
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${cfg.resendKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: cfg.mailFrom, to, subject, text }),
-  });
-}
-
-// File upload: GPX or FIT
-app.post('/api/upload', requireMe, upload.single('file'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Choose a .gpx or .fit file.' });
-    const name = req.file.originalname.toLowerCase();
-    let track, fileKind = null;
-    if (name.endsWith('.fit')) ({ track, kind: fileKind } = await parseFit(req.file.buffer));
-    else { const text = req.file.buffer.toString('utf8'); track = parseGpx(text); fileKind = gpxActivityType(text); }
-    // The type written in the file wins; the dropdown is only used when the file doesn't say.
-    const kind = fileKind || (kinds.includes(normKind(req.body.kind)) ? normKind(req.body.kind) : 'other');
-    if (track.length < 2) return res.status(400).json({ error: 'We couldn’t find a GPS track in that file.' });
-    const date = track[0].t ? new Date(track[0].t).toISOString().slice(0, 10) : String(req.body.date || '').slice(0, 10);
-    if (!uploadDateOk(date)) return res.status(400).json({ error: `Only activities from ${cfg.start} to ${cfg.end} count.` });
-    const r = measure(track, PARKS);
-    const hash = crypto.createHash('sha1').update(req.file.buffer).digest('hex');
-    const startKey = track[0].t ? `t${track[0].t}` : hash; // same activity exported twice still dedupes
-    const dupe = db.prepare("SELECT 1 FROM entries WHERE person_id=? AND source IN ('upload','strava') AND (source_ref=? OR source_ref=?)").get(req.person.id, startKey, hash);
-    if (dupe) return res.status(409).json({ error: 'That activity is already counted.' });
-    q.upsertEntry.run({ person_id: req.person.id, source: 'upload', source_ref: startKey, date, kind,
-      park_miles: r.parkMiles, total_miles: r.totalMiles, flagged: r.maxMph > MAX_MPH[kind] ? 1 : 0,
-      route: JSON.stringify(simplifyRoute(track, r.inPark)) });
-    res.json({ added: round1(r.parkMiles), total: round1(r.totalMiles), kind, kindFromFile: !!fileKind, me: publicPerson(req.person) });
-  } catch (e) { console.error(e); res.status(400).json({ error: 'That file couldn’t be read.' }); }
-});
-
-function parseFit(buf) {
-  return new Promise((resolve, reject) => {
-    new FitParser({ force: true, mode: 'list' }).parse(buf, (err, data) => {
-      if (err) return reject(err);
-      const s = (data.sessions || [])[0] || {};
-      resolve({
-        track: (data.records || []).filter((r) => r.position_lat != null && r.position_long != null)
-          .map((r) => ({ lat: r.position_lat, lng: r.position_long, t: r.timestamp ? +new Date(r.timestamp) : undefined })),
-        kind: kindFromLabel(s.sub_sport && s.sub_sport !== 'generic' && /trail|mountain|hik|walk/.test(s.sub_sport) ? `${s.sport} ${s.sub_sport}`.replace(/^running .*/, 'running') : s.sport),
-      });
-    });
-  });
-}
 
 // Hand-logged miles are not allowed: every entry must come from a GPS file or Strava.
 
@@ -272,11 +186,6 @@ app.get('/api/entries/:id/route', requireMe, async (req, res) => {
 function simplifyRoute(track, inPark) {
   return track.map((p, i) => [+p.lat.toFixed(6), +p.lng.toFixed(6), inPark[i] ? 1 : 0]);
 }
-
-app.delete('/api/entries/:id', requireMe, (req, res) => {
-  db.prepare("DELETE FROM entries WHERE id = ? AND person_id = ? AND source != 'strava'").run(+req.params.id, req.person.id);
-  res.json(publicPerson(req.person));
-});
 
 // ---------- Strava ----------
 const STRAVA_TYPES = { Walk: 'walk', Hike: 'walk', Run: 'run', TrailRun: 'run', Ride: 'ride', MountainBikeRide: 'ride',
@@ -305,57 +214,30 @@ app.get('/strava/callback', async (req, res) => {
     if (!p) p = owner || createPerson([tok.athlete.firstname, tok.athlete.lastname].filter(Boolean).join(' '), `strava-${tok.athlete.id}${NO_EMAIL}`);
     db.prepare('UPDATE people SET strava_athlete_id=?, strava_access=?, strava_refresh=?, strava_expires=? WHERE id=?')
       .run(tok.athlete.id, tok.access_token, tok.refresh_token, tok.expires_at, p.id);
+    const stravaName = athleteName(tok.athlete);
+    if (stravaName) db.prepare('UPDATE people SET name=? WHERE id=?').run(stravaName, p.id); // leaderboard shows the Strava name
     signIn(res, p);
     backfill(p.id).catch((e) => console.error('backfill', e));
     res.redirect(owner ? '/#me' : '/?strava=connected#me');
   } catch (e) { console.error(e); res.redirect('/?strava=failed' + back); }
 });
 
-// ---------- Google sign-in ----------
-app.get('/signin/google', (req, res) => {
-  if (!cfg.googleClientId) return res.redirect('/#signin');
-  const u = new URL(cfg.googleAuthUrl);
-  u.search = new URLSearchParams({ client_id: cfg.googleClientId, redirect_uri: `${cfg.baseUrl}/signin/google/callback`,
-    response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state: startOAuth(res, 'google') }).toString();
-  res.redirect(u.toString());
-});
-
-app.get('/signin/google/callback', async (req, res) => {
-  if (req.query.error || !checkOAuth(req, res, 'google')) return res.redirect('/?google=failed#signin');
-  try {
-    const t = await fetch(cfg.googleTokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ code: req.query.code, client_id: cfg.googleClientId, client_secret: cfg.googleClientSecret,
-        redirect_uri: `${cfg.baseUrl}/signin/google/callback`, grant_type: 'authorization_code' }) });
-    if (!t.ok) throw new Error('google token ' + t.status);
-    const { access_token } = await t.json();
-    const u = await (await fetch(cfg.googleUserinfoUrl, { headers: { Authorization: `Bearer ${access_token}` } })).json();
-    if (!u.email || u.email_verified === false) return res.redirect('/?google=failed#signin');
-    const email = u.email.toLowerCase();
-    const current = me(req);
-    let p = q.personByEmail.get(email);
-    if (!p && current && current.email.endsWith(NO_EMAIL)) { // a Strava-only account adding its Google email
-      db.prepare('UPDATE people SET email=? WHERE id=?').run(email, current.id); p = q.personBySession.get(current.session);
-    }
-    if (!p) p = createPerson(u.name || email.split('@')[0], email);
-    signIn(res, p);
-    res.redirect('/#me');
-  } catch (e) { console.error(e); res.redirect('/?google=failed#signin'); }
-});
-
+// Leaving: disconnect from Strava and delete the account and all of its miles.
 app.post('/api/strava/disconnect', requireMe, async (req, res) => {
   const p = req.person;
   if (p.strava_access) {
     try { await fetch(cfg.stravaApi + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken(p)}` } }); } catch {}
   }
-  forgetStrava(p.id);
-  res.json(publicPerson(q.personBySession.get(p.session)));
+  deletePerson(p.id);
+  res.clearCookie(COOKIE).json({ ok: true });
 });
 
-// Strava requires removing Strava data when an athlete disconnects.
-function forgetStrava(personId) {
-  db.prepare("DELETE FROM entries WHERE person_id=? AND source='strava'").run(personId);
-  db.prepare('UPDATE people SET strava_athlete_id=NULL, strava_access=NULL, strava_refresh=NULL, strava_expires=NULL WHERE id=?').run(personId);
+function deletePerson(personId) {
+  db.prepare('DELETE FROM entries WHERE person_id=?').run(personId);
+  db.prepare('DELETE FROM people WHERE id=?').run(personId);
 }
+
+const athleteName = (a) => [a && a.firstname, a && a.lastname].filter(Boolean).join(' ').trim().slice(0, 60);
 
 async function stravaToken(params) {
   const r = await fetch(cfg.stravaApi + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -413,6 +295,7 @@ function nearParks(activity) {
 // Pull every activity since the challenge start.
 async function backfill(personId) {
   const p = db.prepare('SELECT * FROM people WHERE id=?').get(personId);
+  try { const a = await strava(p, '/athlete'); const n = athleteName(a); if (n) db.prepare('UPDATE people SET name=? WHERE id=?').run(n, p.id); } catch {}
   const after = Math.floor(Date.parse(cfg.start + 'T00:00:00-06:00') / 1000);
   for (let page = 1; page < 50; page++) {
     const list = await strava(p, `/athlete/activities?after=${after}&per_page=100&page=${page}`);
@@ -457,7 +340,7 @@ app.post('/strava/webhook', (req, res) => {
   const p = q.personByAthlete.get(ev.owner_id);
   if (!p) return;
   (async () => {
-    if (ev.object_type === 'athlete' && ev.updates && ev.updates.authorized === 'false') return forgetStrava(p.id);
+    if (ev.object_type === 'athlete' && ev.updates && ev.updates.authorized === 'false') return deletePerson(p.id);
     if (ev.object_type !== 'activity') return;
     if (ev.aspect_type === 'delete') return removeActivity(p, ev.object_id);
     await importActivity(p, ev.object_id);

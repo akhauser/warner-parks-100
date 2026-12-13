@@ -10,7 +10,7 @@
 
   const go = (h) => { location.hash = h; window.dispatchEvent(new HashChangeEvent('hashchange')); };
   window.WP100_API = {
-    config: async () => ({ strava: true, google: true }),
+    config: async () => ({ strava: true }),
     stravaSignIn: () => {
       person = person || { name: 'Drew Hauser', email: null, needsEmail: true, onLeaderboard: true, strava: false, stravaAvailable: true, goal, entries: [] };
       window.WP100_API.stravaConnect();
@@ -56,7 +56,7 @@
         { id: nextId++, source: 'strava', date: '2027-01-04', kind: 'ride', park_miles: 11.6, flagged: false });
       location.hash = '#me'; window.dispatchEvent(new HashChangeEvent('hashchange'));
     },
-    stravaDisconnect: async () => { person.strava = false; person.entries = person.entries.filter((e) => e.source !== 'strava'); return view(); },
+    stravaDisconnect: async () => { person = null; return { ok: true }; },
   };
 
   // A sample ride for people without a GPX file: in from Belle Meade, a lap of Percy Warner, back out.

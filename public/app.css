@@ -163,4 +163,5 @@ tr[hidden] { display: none; }
 .points li { position: relative; padding: 9px 0 9px 26px; font-size: 17px; }
 .points li::before { content: ''; position: absolute; left: 4px; top: 19px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 25%, transparent); }
 .faqh { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 4px; }
+.btn.wide { width: 100%; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
