@@ -149,7 +149,6 @@
     async ''() {
       main.innerHTML = `<div class="wrap"><div class="hero">
         <div>
-          <img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
           <h1>100 Miles Challenge</h1>
           <p class="lede">Walk, run or ride 100 miles inside Warner Parks during 2027.</p>
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
@@ -158,8 +157,9 @@
         <div class="map">${parkArt()}</div>
       </div>
       <div class="statrow"><div class="stats" id="stats"></div>
+        <div class="logos"><img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
         <a class="fwp" href="https://warnerparks.org" target="_blank" rel="noopener" aria-label="Friends of Warner Parks">
-          <img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fwp-ph',textContent:'Friends of Warner Parks logo'}))"></a></div></div>`;
+          <img src="/fwp-logo.webp" alt="Friends of Warner Parks" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fwp-ph',textContent:'Friends of Warner Parks logo'}))"></a></div></div></div>`;
       const c = await API.community().catch(() => null);
       if (c) $('#stats').innerHTML = `<div><b>${fmt(c.miles)}</b>total miles</div>
         <div><b>${fmt(c.finishers)}<span class="of"> / ${fmt(c.people)}</span></b>participants finished</div>`;

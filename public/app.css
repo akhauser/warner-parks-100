@@ -148,8 +148,9 @@ tr[hidden] { display: none; }
 .goal { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%;
   background: var(--gold); color: #045231; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .hero h1::after { content: ''; display: block; width: 56px; height: 3px; background: var(--gold); margin-top: 22px; }
-.centennial { display: block; width: 168px; height: auto; margin: 0 0 26px; }
-@media (max-width: 720px) { .centennial { width: 132px; margin-bottom: 20px; } }
+.logos { display: flex; align-items: center; gap: 28px; }
+.centennial { display: block; height: 64px; width: auto; }
+.logos .fwp { padding-left: 28px; border-left: 1px solid var(--line); }
 .facts { margin: 0; max-width: 40em; border-top: 1px solid var(--line); }
 .facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .facts dt { font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--green); padding-top: 2px; }
