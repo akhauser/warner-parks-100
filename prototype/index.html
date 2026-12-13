@@ -159,6 +159,12 @@ tr[hidden] { display: none; }
 .hero h1::after { content: ''; display: block; width: 56px; height: 3px; background: var(--gold); margin-top: 22px; }
 .centennial { display: block; width: 168px; height: auto; margin: 0 0 26px; }
 @media (max-width: 720px) { .centennial { width: 132px; margin-bottom: 20px; } }
+.facts { margin: 0; max-width: 40em; border-top: 1px solid var(--line); }
+.facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--green); padding-top: 2px; }
+.facts dd { margin: 0; }
+@media (max-width: 520px) { .facts > div { grid-template-columns: 1fr; gap: 2px; } }
+.faqh { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 4px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
 
 </style>
@@ -573,12 +579,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
 
     async 'how'() {
       main.innerHTML = `<div class="wrap"><h2>How it works</h2>
-        <ol class="how">
-          <li>Sign up. It’s free.</li>
-          <li>Walk, run, or bike in the park any time from January 1 to December 31, 2027.</li>
-          <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
-          <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
-        </ol>
+        <p class="lede" style="margin-bottom:28px">Cover 100 miles inside Warner Parks in 2027. Sign up, get outside, and your miles add up as you go.</p>
+        <dl class="facts">
+          <div><dt>When</dt><dd>Any time from January 1 to December 31, 2027</dd></div>
+          <div><dt>Where</dt><dd>Anywhere inside Warner Parks. Roads that border or cut through the park don’t count.</dd></div>
+          <div><dt>How</dt><dd>Walk, run, or bike</dd></div>
+          <div><dt>Tracking</dt><dd>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app</dd></div>
+          <div><dt>Goal</dt><dd>100 miles in the park</dd></div>
+          <div><dt>Cost</dt><dd>Free</dd></div>
+        </dl>
+        <p style="margin:28px 0 44px"><a class="btn" href="#join">Sign up</a></p>
+        <h3 class="faqh">Questions</h3>
         <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
         <details><summary>Getting a GPS file out of your watch or app</summary>
           <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
@@ -586,7 +597,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROADS; els
           <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
         <details><summary>No tracker?</summary><p>Every mile needs a GPS record so we can see it was inside the parks. Any free phone app that records your route works: Strava, Garmin, Apple Fitness, AllTrails and others.</p></details>
         <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. Routes are only ever shown to you: for uploaded files we keep a simplified copy of the route, and Strava routes are loaded from Strava when you open them and never stored. Nobody else sees where you went.</p></details>
-        <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
+        </div>`;
     },
 
     async 'join'() {

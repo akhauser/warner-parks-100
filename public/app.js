@@ -167,12 +167,17 @@
 
     async 'how'() {
       main.innerHTML = `<div class="wrap"><h2>How it works</h2>
-        <ol class="how">
-          <li>Sign up. It’s free.</li>
-          <li>Walk, run, or bike in the park any time from January 1 to December 31, 2027.</li>
-          <li>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app.</li>
-          <li>Only the miles inside the park boundary count. Hit 100 and you’re done.</li>
-        </ol>
+        <p class="lede" style="margin-bottom:28px">Cover 100 miles inside Warner Parks in 2027. Sign up, get outside, and your miles add up as you go.</p>
+        <dl class="facts">
+          <div><dt>When</dt><dd>Any time from January 1 to December 31, 2027</dd></div>
+          <div><dt>Where</dt><dd>Anywhere inside Warner Parks. Roads that border or cut through the park don’t count.</dd></div>
+          <div><dt>How</dt><dd>Walk, run, or bike</dd></div>
+          <div><dt>Tracking</dt><dd>Connect Strava and your miles add themselves, or upload a GPS file from your watch or app</dd></div>
+          <div><dt>Goal</dt><dd>100 miles in the park</dd></div>
+          <div><dt>Cost</dt><dd>Free</dd></div>
+        </dl>
+        <p style="margin:28px 0 44px"><a class="btn" href="#join">Sign up</a></p>
+        <h3 class="faqh">Questions</h3>
         <details><summary>Which miles count?</summary><p>Anything inside Warner Parks: trails, paved roads, the steeplechase grounds. If you ride in from Belle Meade, only the part inside the parks is counted.</p></details>
         <details><summary>Getting a GPS file out of your watch or app</summary>
           <p><b>Strava:</b> easier to connect Strava, but you can also open the activity on strava.com, click the ⋯ menu, then Export GPX.</p>
@@ -180,7 +185,7 @@
           <p><b>Apple Watch:</b> use a free app like HealthFit to export the workout as a GPX or FIT file.</p></details>
         <details><summary>No tracker?</summary><p>Every mile needs a GPS record so we can see it was inside the parks. Any free phone app that records your route works: Strava, Garmin, Apple Fitness, AllTrails and others.</p></details>
         <details><summary>What happens to my data?</summary><p>We keep your name, email and mileage. Routes are only ever shown to you: for uploaded files we keep a simplified copy of the route, and Strava routes are loaded from Strava when you open them and never stored. Nobody else sees where you went.</p></details>
-        <p style="margin-top:32px"><a class="btn" href="#join">Join the challenge</a></p></div>`;
+        </div>`;
     },
 
     async 'join'() {

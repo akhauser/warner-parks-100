@@ -150,4 +150,10 @@ tr[hidden] { display: none; }
 .hero h1::after { content: ''; display: block; width: 56px; height: 3px; background: var(--gold); margin-top: 22px; }
 .centennial { display: block; width: 168px; height: auto; margin: 0 0 26px; }
 @media (max-width: 720px) { .centennial { width: 132px; margin-bottom: 20px; } }
+.facts { margin: 0; max-width: 40em; border-top: 1px solid var(--line); }
+.facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--green); padding-top: 2px; }
+.facts dd { margin: 0; }
+@media (max-width: 520px) { .facts > div { grid-template-columns: 1fr; gap: 2px; } }
+.faqh { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 4px; }
 .proto { position: fixed; bottom: 14px; right: 14px; font-size: 12px; background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: 3px; opacity: .85; }
