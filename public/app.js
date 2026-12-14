@@ -78,11 +78,11 @@
     if (mode === 'heat') return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${label}">
       <path d="${f.outline}" fill="rgba(0,0,0,.12)" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/><g id="heat"></g></svg>`;
     // Engraved style: hatched park, solid cream paved paths, dashed trails, dashed gold blazed trails, all cut off at the park boundary.
-    // Hiking blazes are gold; horse, mountain bike and Burch Reserve trails keep their own colors so they read as different uses.
+    // Hiking blazes are gold; horse, mountain bike and Burch Reserve trails are drawn like any other unpaved trail.
     const OWN = ['horse', 'mtb', 'burch'], blazed = Object.entries(T.blazed).filter(([k]) => !OWN.includes(k)).flatMap(([, ls]) => ls);
+    const other = T.other.concat(...OWN.map((k) => T.blazed[k] || []));
     const inner = path(T.paved, 'stroke="#045231" stroke-width="4.4"') + path(T.paved, 'stroke="#eef1ea" stroke-width="1.6"') +
-      path(T.other, 'stroke="#045231" stroke-width="3"') + path(T.other, 'stroke="#eef1ea" stroke-opacity=".85" stroke-width="1.1" stroke-dasharray="3 2.5"') +
-      OWN.map((k) => T.blazed[k] ? path(T.blazed[k], 'stroke="#045231" stroke-width="3.6"') + path(T.blazed[k], `stroke="${BLAZE[k]}" stroke-width="1.6" stroke-dasharray="4 3"`) : '').join('') +
+      path(other, 'stroke="#045231" stroke-width="3"') + path(other, 'stroke="#eef1ea" stroke-opacity=".85" stroke-width="1.1" stroke-dasharray="3 2.5"') +
       path(blazed, 'stroke="#045231" stroke-width="4.4"') + path(blazed, 'stroke="#f8be40" stroke-width="2" stroke-dasharray="5 3"');
     return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${label}"><defs>
       <pattern id="pk-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#eef1ea" stroke-opacity=".45" stroke-width="1"/></pattern>
