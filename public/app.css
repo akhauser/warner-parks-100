@@ -119,13 +119,13 @@ body.home .fwp img { filter: brightness(0) invert(1); opacity: .9; }
 .chev { display: inline-block; margin-left: 10px; color: var(--muted); transition: transform .2s; }
 tr.shown .chev { transform: rotate(90deg); }
 tr.detail td { padding: 4px 0 22px; }
-.routemap { height: 340px; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: var(--field); }
+.routemap { height: 460px; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: var(--field); }
 .routemap.svg { height: auto; padding: 12px; }
 .routemap.svg svg { width: 100%; max-height: 420px; }
 .cap { margin: 10px 0 0; }
 .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 10px; border-top: 4px solid #1a9737; }
 .key.out { border-top: 4px solid #c62828; }
-@media (max-width: 600px) { .routemap { height: 280px; } }
+@media (max-width: 600px) { .routemap { height: 360px; } }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
 .chips button { font: 500 14px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px;
   padding: 7px 14px; min-height: 36px; cursor: pointer; }

@@ -118,21 +118,29 @@
     const track = route.map(([lat, lng]) => ({ lat, lng })), inPark = route.map((p) => !!p[2]);
     if (!(await loadLeaflet())) { el.innerHTML = parkSvg({ track, inPark }); el.classList.add('svg'); return; }
     const map = L.map(el, { scrollWheelZoom: false, attributionControl: true, zoomSnap: 0.25 });
-    // A quiet base map, with everything outside the park washed out so the park stands out.
-    // Esri's light gray canvas needs no API key; if its tiles fail, fall back to OpenStreetMap shown in grayscale.
-    const base = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 19, maxNativeZoom: 16, attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors' }).addTo(map);
+    // OpenStreetMap's standard map: full detail inside the park (trails, trail names, shelters, streams); everything
+    // outside is lightly washed so the park stays the focus. Falls back to Esri's light gray map if OSM tiles fail.
+    const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
     let errs = 0;
     base.on('tileerror', () => { if (++errs !== 4) return; map.removeLayer(base);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'gray-tiles', attribution: '© OpenStreetMap contributors' }).addTo(map).bringToBack(); });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, maxNativeZoom: 16, attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors' }).addTo(map).bringToBack(); });
     const P = window.WARNER_PARKS, parkRings = [];
     for (const k in P) for (const poly of P[k]) parkRings.push(poly[0].map(([x, y]) => [y, x]));
     const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
-    L.polygon([world, ...parkRings], { stroke: false, fillColor: '#eef0ed', fillOpacity: 0.82, interactive: false }).addTo(map);
-    L.polygon(parkRings, { color: '#045231', weight: 1.5, opacity: .7, fill: false, interactive: false }).addTo(map);
+    L.polygon([world, ...parkRings], { stroke: false, fillColor: '#f4f5f2', fillOpacity: 0.6, interactive: false }).addTo(map);
+    L.polygon(parkRings, { color: '#045231', weight: 2, opacity: .8, fill: false, interactive: false }).addTo(map);
+    // Blazed trails in their blaze colors, under the route.
+    const T = window.WP_TRAILS;
+    if (T) for (const [k, ls] of Object.entries(T.blazed)) {
+      if (k === 'white') L.polyline(ls, { color: '#6b746d', weight: 5, opacity: .55, interactive: false }).addTo(map);
+      L.polyline(ls, { color: BLAZE[k], weight: 3, opacity: .75, interactive: false, ...(k === 'candy' ? { dashArray: '6 6' } : {}) }).addTo(map);
+    }
     const parkBounds = L.latLngBounds(parkRings.flat());
     let seg = [], cur = null;
-    const flush = () => { if (seg.length > 1) L.polyline(seg, cur ? { color: '#1a9737', weight: 5, opacity: .95 } : { color: '#c62828', weight: 4, opacity: .9 }).addTo(map); };
+    const flush = () => { if (seg.length < 2) return; // white casing keeps the route readable over the detailed map
+      L.polyline(seg, { color: '#fff', weight: cur ? 8 : 7, opacity: .9, interactive: false }).addTo(map);
+      L.polyline(seg, cur ? { color: '#0b7a3b', weight: 5, opacity: 1 } : { color: '#c62828', weight: 4, opacity: .95 }).addTo(map); };
     route.forEach(([lat, lng, inp]) => { const v = !!inp; if (cur !== null && v !== cur) { const last = seg[seg.length - 1]; flush(); seg = [last]; } cur = v; seg.push([lat, lng]); });
     flush();
     const bounds = parkBounds.pad(0.03); // start focused on the park; pan or zoom out to follow a route that leaves it
