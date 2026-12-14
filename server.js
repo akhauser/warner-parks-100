@@ -63,7 +63,10 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('entries') WHERE name='route'")
 // Heat map: anonymous ~50 m grid squares each activity passed through inside the park. No routes, no times.
 db.exec(`CREATE TABLE IF NOT EXISTS heat_cells (person_id INTEGER NOT NULL, ref TEXT NOT NULL, cell TEXT NOT NULL, UNIQUE(person_id, ref, cell))`);
 const CELL_LAT = 0.00045, CELL_LNG = 0.00055;
+const HEAT_MAP = process.env.HEAT_MAP === 'on'; // off: nothing is collected or shown
+if (!HEAT_MAP) db.exec('DELETE FROM heat_cells');
 function saveHeat(personId, ref, track, inPark) {
+  if (!HEAT_MAP) return;
   const cells = new Set();
   track.forEach((p, i) => { if (inPark[i]) cells.add(`${Math.round(p.lat / CELL_LAT)}:${Math.round(p.lng / CELL_LNG)}`); });
   db.prepare('DELETE FROM heat_cells WHERE person_id=? AND ref=?').run(personId, String(ref));
@@ -160,6 +163,7 @@ app.get('/api/community', (req, res) => {
 });
 
 app.get('/api/heat', (req, res) => {
+  if (!HEAT_MAP) return res.status(404).json({ error: 'Not found' });
   const rows = db.prepare(`SELECT h.cell, COUNT(*) AS n FROM heat_cells h JOIN people p ON p.id = h.person_id WHERE p.test = 0 GROUP BY h.cell`).all();
   res.set('Cache-Control', 'public, max-age=300')
     .json(rows.map((r) => { const [i, j] = r.cell.split(':').map(Number); return [+(i * CELL_LAT).toFixed(5), +(j * CELL_LNG).toFixed(5), r.n]; }));
@@ -397,6 +401,7 @@ async function ensureStravaWebhook() {
 
 // Fill the heat map for Strava activities synced before it existed (gently, to respect Strava's rate limits).
 async function fillMissingHeat() {
+  if (!HEAT_MAP) return;
   const missing = db.prepare(`SELECT e.person_id, e.source_ref FROM entries e WHERE e.source='strava'
     AND NOT EXISTS (SELECT 1 FROM heat_cells h WHERE h.person_id=e.person_id AND h.ref=e.source_ref)`).all();
   for (const m of missing) {

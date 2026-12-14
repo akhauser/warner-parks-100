@@ -157,8 +157,7 @@
           <div class="actions">${person ? '<a class="btn" href="#me">See my miles</a>' : '<a class="btn" href="#join">Join the challenge</a>'}
             <a class="btn ghost" href="#how">How it works</a></div>
         </div>
-        <div class="map"><div class="maptoggle" role="tablist"><button class="on" data-m="trails">Trails</button><button data-m="heat">Heat map</button></div>
-          <div id="art">${parkArt('trails')}</div><p class="small muted heatnote" hidden>The heat map fills in as people log miles.</p></div>
+        <div class="map"><div id="art">${parkArt('trails')}</div></div>
       </div>
       <div class="statrow"><div class="stats" id="stats"></div>
         <div class="logos"><img class="centennial" src="/centennial-100.webp" alt="100 Years of Warner Parks, 1927–2027" width="640" height="464">
