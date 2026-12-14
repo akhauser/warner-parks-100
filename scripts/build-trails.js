@@ -9,6 +9,7 @@ const src = process.argv[2] || '/home/claude/osm-trails.json';
 const d = JSON.parse(fs.readFileSync(src, 'utf8'));
 const BLAZE = [ // name pattern -> blaze key
   [/mossy ridge/i, 'red'], [/warner woods/i, 'white'], [/harpeth woods|^blue trail$/i, 'blue'], [/cane connector/i, 'candy'],
+  [/burch woods|meadow view spur|valley view spur/i, 'burch'],
   [/hungry hawk/i, 'purple'], [/little acorn/i, 'green'], [/nature loop/i, 'yellow'], [/amphitheater/i, 'brown'],
 ];
 const out = { paved: [], other: [], blazed: {} };
@@ -26,7 +27,9 @@ for (const e of d.elements) {
   if (share < 0.3) continue;
   const line = simplify(e.geometry.map((g) => [g.lat, g.lon]));
   const hw = t.highway, name = t.name || '';
-  const blaze = (BLAZE.find(([re]) => re.test(name)) || [])[1];
+  let blaze = (BLAZE.find(([re]) => re.test(name)) || [])[1];
+  if (!blaze && (hw === 'bridleway' || /horse/i.test(name))) blaze = 'horse';
+  if (!blaze && (hw === 'cycleway' || t['mtb:scale'])) blaze = 'mtb';
   const paved = /^(tertiary|secondary|unclassified|residential|service|living_street)$/.test(hw) || /asphalt|paved|concrete/.test(t.surface || '');
   if (blaze) (out.blazed[blaze] ||= []).push(line);
   else if (paved) out.paved.push(line);

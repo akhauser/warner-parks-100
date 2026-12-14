@@ -58,7 +58,7 @@
   }
 
   // ---- home artwork: the park with its trails in their blaze colors, or a heat map of where everyone has been ----
-  const BLAZE = { red: '#d64545', white: '#ffffff', blue: '#3d7fd6', purple: '#9b62c9', green: '#3fae4f', yellow: '#e8b020', brown: '#9a6b3c', candy: '#d64545' };
+  const BLAZE = { red: '#d64545', white: '#ffffff', blue: '#3d7fd6', purple: '#9b62c9', green: '#3fae4f', yellow: '#e8b020', brown: '#9a6b3c', candy: '#d64545', horse: '#f2d43a', mtb: '#a66ee0', burch: '#f08a3c' };
   function parkFrame() {
     const P = window.WARNER_PARKS, rings = [];
     for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
@@ -87,7 +87,9 @@
       inner = `<g class="trails">${inner}</g>`;
     }
     return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${mode === 'heat' ? 'Heat map of where challengers have gone in Warner Parks' : 'Map of Warner Parks trails in their blaze colors'}">
-      <path d="${f.outline}" fill="${mode === 'heat' ? 'rgba(0,0,0,.12)' : 'none'}" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/>${inner}</svg>`;
+      <defs><filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+      <path d="${f.outline}" fill="rgba(255,255,255,.07)" stroke="rgba(159,211,173,.25)" stroke-width="8" stroke-linejoin="round" filter="url(#soft)"/>
+      <path d="${f.outline}" fill="rgba(255,255,255,.04)" stroke="none"/>${inner}</svg>`;
   }
   async function drawHeat(el) {
     const g = el.querySelector('#heat'); if (!g) return;
