@@ -57,7 +57,7 @@
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map outline of Warner Parks">${out}</svg>`;
   }
 
-  // ---- home artwork: the park with its trails in their blaze colors, or a heat map of where everyone has been ----
+  // ---- home artwork: the park and its trails in an engraved style, or a heat map of where everyone has been ----
   const BLAZE = { red: '#d64545', white: '#ffffff', blue: '#3d7fd6', purple: '#9b62c9', green: '#3fae4f', yellow: '#e8b020', brown: '#9a6b3c', candy: '#d64545', horse: '#f2d43a', mtb: '#a66ee0', burch: '#f08a3c' };
   function parkFrame() {
     const P = window.WARNER_PARKS, rings = [];
@@ -74,22 +74,21 @@
     const f = parkFrame(), T = window.WP_TRAILS || { paved: [], other: [], blazed: {} };
     const line = (l) => 'M' + l.map(([a, b]) => f.pt(a, b).join(',')).join('L');
     const path = (ls, st) => ls.length ? `<path d="${ls.map(line).join('')}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${st}/>` : '';
-    let inner = '';
-    if (mode === 'heat') inner = `<g id="heat"></g>`;
-    else {
-      inner += path(T.paved, 'stroke="#c3c8c1" stroke-width="2.4"');
-      inner += path(T.other, 'stroke="#9fd3ad" stroke-width="1.2"');
-      for (const [k, ls] of Object.entries(T.blazed)) {
-        if (k === 'white') inner += path(ls, 'stroke="#8a948c" stroke-width="3.6"');
-        inner += path(ls, `stroke="${BLAZE[k]}" stroke-width="${k === 'white' ? 2 : 2.4}"`);
-        if (k === 'candy') inner += path(ls, 'stroke="#fff" stroke-width="2.4" stroke-dasharray="4 4"');
-      }
-      inner = `<g class="trails">${inner}</g>`;
-    }
-    return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${mode === 'heat' ? 'Heat map of where challengers have gone in Warner Parks' : 'Map of Warner Parks trails in their blaze colors'}">
-      <defs><filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter></defs>
-      <path d="${f.outline}" fill="rgba(255,255,255,.07)" stroke="rgba(159,211,173,.25)" stroke-width="8" stroke-linejoin="round" filter="url(#soft)"/>
-      <path d="${f.outline}" fill="rgba(255,255,255,.04)" stroke="none"/>${inner}</svg>`;
+    const label = mode === 'heat' ? 'Heat map of where challengers have gone in Warner Parks' : 'Map of Warner Parks trails';
+    if (mode === 'heat') return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${label}">
+      <path d="${f.outline}" fill="rgba(0,0,0,.12)" stroke="#9fd3ad" stroke-width="1.3" stroke-linejoin="round"/><g id="heat"></g></svg>`;
+    // Engraved style: hatched park, solid cream paved paths, dashed trails, dashed gold blazed trails, all cut off at the park boundary.
+    // Hiking blazes are gold; horse, mountain bike and Burch Reserve trails keep their own colors so they read as different uses.
+    const OWN = ['horse', 'mtb', 'burch'], blazed = Object.entries(T.blazed).filter(([k]) => !OWN.includes(k)).flatMap(([, ls]) => ls);
+    const inner = path(T.paved, 'stroke="#045231" stroke-width="4.4"') + path(T.paved, 'stroke="#eef1ea" stroke-width="1.6"') +
+      path(T.other, 'stroke="#045231" stroke-width="3"') + path(T.other, 'stroke="#eef1ea" stroke-opacity=".85" stroke-width="1.1" stroke-dasharray="3 2.5"') +
+      OWN.map((k) => T.blazed[k] ? path(T.blazed[k], 'stroke="#045231" stroke-width="3.6"') + path(T.blazed[k], `stroke="${BLAZE[k]}" stroke-width="1.6" stroke-dasharray="4 3"`) : '').join('') +
+      path(blazed, 'stroke="#045231" stroke-width="4.4"') + path(blazed, 'stroke="#f8be40" stroke-width="2" stroke-dasharray="5 3"');
+    return `<svg class="parkart" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${label}"><defs>
+      <pattern id="pk-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#eef1ea" stroke-opacity=".45" stroke-width="1"/></pattern>
+      <clipPath id="pk-clip"><path d="${f.outline}"/></clipPath></defs>
+      <path d="${f.outline}" fill="url(#pk-hatch)"/><g class="trails" clip-path="url(#pk-clip)">${inner}</g>
+      <path d="${f.outline}" fill="none" stroke="#7fc895" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
   }
   async function drawHeat(el) {
     const g = el.querySelector('#heat'); if (!g) return;
