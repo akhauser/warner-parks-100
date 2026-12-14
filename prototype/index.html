@@ -500,7 +500,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TRAILS; el
   }
 
   // ---- home artwork: the park and its trails in an engraved style, or a heat map of where everyone has been ----
-  const BLAZE = { red: '#d64545', white: '#ffffff', blue: '#3d7fd6', purple: '#9b62c9', green: '#3fae4f', yellow: '#e8b020', brown: '#9a6b3c', candy: '#d64545', horse: '#f2d43a', mtb: '#a66ee0', burch: '#f08a3c' };
   function parkFrame() {
     const P = window.WARNER_PARKS, rings = [];
     for (const k in P) for (const poly of P[k]) for (const r of poly) rings.push(r);
@@ -573,12 +572,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TRAILS; el
     const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
     L.polygon([world, ...parkRings], { stroke: false, fillColor: '#f4f5f2', fillOpacity: 0.6, interactive: false }).addTo(map);
     L.polygon(parkRings, { color: '#045231', weight: 2, opacity: .8, fill: false, interactive: false }).addTo(map);
-    // Blazed trails in their blaze colors, under the route.
-    const T = window.WP_TRAILS;
-    if (T) for (const [k, ls] of Object.entries(T.blazed)) {
-      if (k === 'white') L.polyline(ls, { color: '#6b746d', weight: 5, opacity: .55, interactive: false }).addTo(map);
-      L.polyline(ls, { color: BLAZE[k], weight: 3, opacity: .75, interactive: false, ...(k === 'candy' ? { dashArray: '6 6' } : {}) }).addTo(map);
-    }
     const parkBounds = L.latLngBounds(parkRings.flat());
     let seg = [], cur = null;
     const flush = () => { if (seg.length < 2) return; // white casing keeps the route readable over the detailed map
