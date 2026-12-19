@@ -181,6 +181,19 @@
       </div>`;
     },
 
+    async 'privacy'() {
+      main.innerHTML = `<div class="wrap"><h2>Privacy</h2>
+        <p class="lede">The Warner Parks 100 is a free challenge from Friends of Warner Parks. It keeps as little as it can.</p>
+        <dl class="facts">
+          <div><dt>What we keep</dt><dd>Your name as it appears on Strava, your Strava athlete ID, and for each activity: the date, the type (walk, run or ride) and how many miles were inside the park. If you add an email address, we keep that too, only to send challenge updates.</dd></div>
+          <div><dt>What we don’t</dt><dd>We don’t store your GPS routes. When you open an activity map, the route is fetched from Strava, measured, shown to you and discarded. We never sell or share your information, and it isn’t used to train AI.</dd></div>
+          <div><dt>Who sees it</dt><dd>Your map and activities are visible only to you. The leaderboard shows your name and in-park miles unless you check “Hide my information from the leaderboard” on your miles page. Hidden or not, your miles count toward the community total.</dd></div>
+          <div><dt>Strava</dt><dd>Signing in with Strava lets the site read your activities so in-park miles add up on their own. Activity data comes from Strava and stays subject to <a href="https://www.strava.com/legal/privacy" target="_blank" rel="noopener">Strava’s privacy policy</a>.</dd></div>
+          <div><dt>Leaving</dt><dd>Choose “Leave the challenge” on your miles page, or revoke access in Strava under Settings › My Apps. Either way, your account and all of your miles are deleted right away.</dd></div>
+        </dl>
+      </div>`;
+    },
+
     async 'join'() { return views['signin'](true); },
 
     async 'signin'(joining) {
@@ -190,7 +203,7 @@
       main.innerHTML = `<div class="wrap"><h2>${joining || location.hash === '#join' ? 'Join the challenge' : 'Sign in'}</h2>
         ${msg ? `<p class="error" style="margin:-6px 0 18px">${msg}</p>` : ''}
         <p class="lede" style="max-width:26em">The challenge runs on Strava. Continue with your Strava account and your activities in Warner Parks count automatically.</p>
-        <div style="max-width:400px"><button type="button" class="btn strava wide" id="os">Continue with Strava</button></div>
+        <div><button type="button" class="cws" id="os"><img src="/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" width="237" height="48"></button></div>
         <p class="small muted" style="margin-top:14px">Don’t have a Strava account? Sign up for free at <a href="https://www.strava.com" target="_blank" rel="noopener">Strava.com</a>.</p></div>`;
       $('#os').onclick = () => API.stravaSignIn();
     },
@@ -210,7 +223,7 @@
           ...KINDS.filter(([k]) => p.entries.some((e) => e.kind === k)).map(([k, l]) => [k, l, fmt(p.entries.filter((e) => e.kind === k).reduce((a, e) => a + e.park_miles, 0), 1)])], '') : ''}
         ${p.entries.length ? `<table class="outings">${p.entries.map((e) => `<tr data-kind="${e.kind}" ${e.has_route ? `class="open" data-route="${e.id}" tabindex="0"` : ''}>
           <td>${new Date(e.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-          <td>${kindLabel(e.kind)}${e.flagged ? '<span class="tag">under review</span>' : ''}</td>
+          <td>${kindLabel(e.kind)}${e.flagged ? '<span class="tag">under review</span>' : ''}${e.strava_id ? `<a class="vos" href="https://www.strava.com/activities/${encodeURIComponent(e.strava_id)}" target="_blank" rel="noopener">View on Strava</a>` : ''}</td>
           <td class="num">${fmt(e.park_miles, 1)} mi${e.has_route ? '<span class="chev">›</span>' : ''}</td>
           </tr>`).join('')}</table>`
           : '<p class="muted">Nothing yet. Your next Strava activity in the park will show up here.</p>'}</div>
@@ -249,7 +262,7 @@
             d.querySelector('.cap').innerHTML = `${r.name ? esc(r.name) + ' · ' : ''}<b>${fmt(r.parkMiles, 1)}</b> of ${fmt(r.totalMiles, 1)} miles counted. <span class="key in"></span> in the parks <span class="key out"></span> outside`;
           } catch (x) { d.querySelector('.routemap').innerHTML = `<p class="muted small" style="padding:16px">${esc(x.message)}</p>`; }
         };
-        tr.onclick = toggle; tr.onkeydown = (ev) => { if (ev.key === 'Enter') toggle(); };
+        tr.onclick = (ev) => { if (!ev.target.closest('a')) toggle(); }; tr.onkeydown = (ev) => { if (ev.key === 'Enter') toggle(); };
       });
     },
 

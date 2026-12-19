@@ -174,3 +174,16 @@ tr[hidden] { display: none; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .heatnote { margin: 8px 0 0; }
 .gray-tiles { filter: grayscale(1) contrast(.85) brightness(1.08); }
+
+.vos { margin-left: 10px; font-size: 12px; font-weight: 600; color: var(--strava); text-decoration: underline; text-underline-offset: 2px; }
+.foot-links { font-size: 12px; margin: 10px 0 0; }
+.foot-links a { color: var(--muted); }
+footer.foot { text-align: center; margin: 40px 0 28px; }
+.pbs { display: inline-block; height: 15px; width: auto; }
+.pbs.light { display: none; }
+body.home .pbs.dark { display: none; } body.home .pbs.light { display: inline-block; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) body:not(.home) .pbs.dark { display: none; } :root:not([data-theme=light]) body:not(.home) .pbs.light { display: inline-block; } }
+:root[data-theme=dark] body:not(.home) .pbs.dark { display: none; } :root[data-theme=dark] body:not(.home) .pbs.light { display: inline-block; }
+.cws { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 6px; }
+.cws img { display: block; height: 48px; width: auto; }
+.cws:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }

@@ -87,7 +87,7 @@ const q = {
     VALUES (@person_id, @source, @source_ref, @date, @kind, @park_miles, @total_miles, @flagged, @route)
     ON CONFLICT(person_id, source, source_ref) DO UPDATE SET date=excluded.date, kind=excluded.kind,
       park_miles=excluded.park_miles, total_miles=excluded.total_miles, flagged=excluded.flagged, route=excluded.route`),
-  entriesFor: db.prepare(`SELECT id, source, date, kind, park_miles, total_miles, flagged,
+  entriesFor: db.prepare(`SELECT id, source, CASE WHEN source = 'strava' THEN source_ref END AS strava_id, date, kind, park_miles, total_miles, flagged,
     (source = 'strava' OR route IS NOT NULL) AS has_route FROM entries WHERE person_id = ? ORDER BY date DESC, id DESC`),
   totalFor: db.prepare('SELECT COALESCE(SUM(park_miles),0) AS miles FROM entries WHERE person_id = ?'),
 };
