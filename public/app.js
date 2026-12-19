@@ -286,7 +286,7 @@
   }
   const route = () => (location.hash.replace(/^#\/?/, '').split('?')[0]);
   const go = (r) => { if (route() === r) render(); else location.hash = '#' + r; };
-  async function render() { const v = views[route()] || views['']; document.body.classList.toggle('home', !route()); renderNav(); window.scrollTo(0, 0); await v(); }
+  async function render() { const v = views[route()] || views['']; document.body.classList.toggle('home', !route()); const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = route() ? getComputedStyle(document.body).backgroundColor : '#045231'; renderNav(); window.scrollTo(0, 0); await v(); }
 
   window.addEventListener('hashchange', render);
   Promise.all([API.config ? API.config().then((c) => (config = c)).catch(() => {}) : null, loadMe()]).then(render);

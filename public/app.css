@@ -187,3 +187,43 @@ body.home .pbs.dark { display: none; } body.home .pbs.light { display: inline-bl
 .cws { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 6px; }
 .cws img { display: block; height: 48px; width: auto; }
 .cws:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+/* Phones */
+nav { white-space: nowrap; }
+td.num { white-space: nowrap; }
+.outings tr[data-kind] td:first-child { white-space: nowrap; padding-right: 12px; }
+table.outings { table-layout: fixed; }
+.outings tr[data-kind] td:first-child { width: 5.5em; }
+.outings tr[data-kind] td.num { width: 6em; }
+.outings .routemap { max-width: 100%; }
+@media (max-width: 520px) {
+  .wrap { padding: 0 20px; }
+  header.top { align-items: center; padding-top: 18px; }
+  .mark .long { display: none; }
+  nav a { margin-left: 18px; font-size: 15px; padding: 10px 0; }
+  nav a.on { padding-bottom: 8px; }
+  main { min-height: calc(100svh - 60px); padding: 32px 0 40px; }
+  .hero .map { max-width: 340px; }
+  .hero h1 { margin-bottom: 28px; }
+  .hero .actions .btn { flex: 1 1 auto; text-align: center; white-space: nowrap; padding-left: 16px; padding-right: 16px; }
+  .statrow { margin-top: 44px; gap: 24px; }
+  .stats { gap: 32px; }
+  .centennial { height: 52px; }
+  .fwp img { height: 42px; }
+  .logos { gap: 20px; } .logos .fwp { padding-left: 20px; }
+  .progress-num span { display: block; margin: 10px 0 0; font-size: 18px; }
+  .bar { margin: 18px 0 28px; }
+  .addemail .row { flex-direction: column; }
+  .addemail .row .btn { width: 100%; }
+  .panel { margin-top: 36px; }
+  .outings td { padding: 12px 0; vertical-align: top; }
+  .outings .vos { display: table; margin: 2px 0 0; padding: 4px 0; }
+  .outings .chev { margin-left: 6px; }
+  .routemap { height: 300px; }
+  .cws img { height: 52px; }
+  label.check { padding: 6px 0; }
+  .panel .link { padding: 8px 0; }
+}
+.mark, .tag { white-space: nowrap; }
+header.top { flex-wrap: wrap; column-gap: 16px; }
+@media (max-width: 360px) { nav { margin-left: -14px; } nav a { margin-left: 14px; font-size: 14px; } }
