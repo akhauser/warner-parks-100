@@ -9,5 +9,7 @@ let html = r('public/index.html')
   .replace('</body>', '<div class="proto">Prototype · sample data</div>\n</body>');
 // embed the centennial logo so the prototype can show it
 html = html.replace('/centennial-100.webp', 'data:image/webp;base64,' + fs.readFileSync(__dirname + '/public/centennial-100.webp').toString('base64'));
+// embed the Strava button and logos (files in public/strava) so they show in the single-file prototype
+for (const f of fs.readdirSync(__dirname + '/public/strava')) html = html.split('/strava/' + f).join('data:image/svg+xml;base64,' + fs.readFileSync(__dirname + '/public/strava/' + f).toString('base64'));
 fs.writeFileSync(__dirname + '/prototype/index.html', html);
 console.log('wrote prototype/index.html', html.length, 'bytes');
