@@ -226,4 +226,8 @@ table.outings { table-layout: fixed; }
 }
 .mark, .tag { white-space: nowrap; }
 header.top { flex-wrap: wrap; column-gap: 16px; }
-@media (max-width: 360px) { nav { margin-left: -14px; } nav a { margin-left: 14px; font-size: 14px; } }
+nav a:first-child { margin-left: 0; }
+@media (max-width: 360px) { nav a { margin-left: 14px; font-size: 14px; } nav a:first-child { margin-left: 0; } }
+
+.welcome { max-width: 420px; }
+.welcome .lede { font-size: 17px; margin-bottom: 24px; }

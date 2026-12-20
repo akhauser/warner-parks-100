@@ -236,7 +236,11 @@ table.outings { table-layout: fixed; }
 }
 .mark, .tag { white-space: nowrap; }
 header.top { flex-wrap: wrap; column-gap: 16px; }
-@media (max-width: 360px) { nav { margin-left: -14px; } nav a { margin-left: 14px; font-size: 14px; } }
+nav a:first-child { margin-left: 0; }
+@media (max-width: 360px) { nav a { margin-left: 14px; font-size: 14px; } nav a:first-child { margin-left: 0; } }
+
+.welcome { max-width: 420px; }
+.welcome .lede { font-size: 17px; margin-bottom: 24px; }
 
 </style>
 </head>
@@ -708,6 +712,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TRAILS; el
     async 'me'() {
       if (!(await loadMe())) return go('join');
       const p = person, pct = Math.min(100, (p.miles / p.goal) * 100);
+      // Right after joining, ask once for an email (Strava doesn't share it). Skipping leaves the smaller field below.
+      if (p.needsEmail && !localStorage.getItem('wp100-email-skip')) {
+        main.innerHTML = `<div class="wrap"><div class="welcome">
+          <h2>Welcome${p.name ? ', ' + esc(p.name.split(' ')[0]) : ''}!</h2>
+          <p class="lede">Where should we send challenge updates? Strava doesn’t share your email with us.</p>
+          <form class="stack" id="we"><label>Email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+            <p class="error" id="wee"></p><button class="btn wide">Save and see my miles</button></form>
+          <p style="margin-top:16px"><button class="link small" id="wsk">Skip for now</button></p>
+          <p class="small muted" style="margin-top:24px">We only use it for the challenge and never share it. <a href="#privacy">Privacy</a></p></div></div>`;
+        $('#we').onsubmit = async (e) => { e.preventDefault();
+          try { person = await API.settings({ email: e.target.email.value }); views['me'](); } catch (x) { $('#wee').textContent = x.message; } };
+        $('#wsk').onclick = () => { localStorage.setItem('wp100-email-skip', '1'); views['me'](); };
+        return;
+      }
       const done = p.miles >= p.goal;
       const flash = { connected: 'Strava is connected. Your 2027 activities are being added now.', taken: 'That Strava account is already linked to another sign-up.', failed: 'Strava didn’t connect. Try again.', scope: 'To count your miles, allow access to your activities when Strava asks.' }[new URLSearchParams(location.search).get('strava')];
       main.innerHTML = `<div class="wrap">
